@@ -163,12 +163,6 @@ total.
 
 ## Respaldos
 
-- **Diario y automático.** Un trabajo de GitHub Actions (`.github/workflows/respaldo.yml`)
-  hace un volcado del esquema `finanzas` con un rol de solo lectura, lo cifra con `age` y lo
-  guarda 30 días como artefacto. El mismo trabajo consulta a Supabase, como precaución para que no
-  se pause el proyecto por inactividad (no está verificado que eso cuente como actividad).
-  Los pasos para descargar, descifrar y restaurar a
-  una persona están en [docs/despliegue.md](docs/despliegue.md).
 - **Por persona, desde la aplicación.** *Ajustes → Respaldo* descarga un archivo `.cgr`
   con todo lo de quien entra, cifrado en el navegador con una contraseña que nunca llega al
   servidor (PBKDF2-SHA256 de 600,000 iteraciones y AES-256-GCM). Con el mismo archivo y su
@@ -200,7 +194,6 @@ puedes excluirlos en Excel si quieres cuadrar contra la cifra del panel.
 CONTROL_GASTOS\
 ├── CLAUDE.md                Convenciones del proyecto
 ├── .claude\agents\          Subagentes de revisión (backend, frontend, UI/UX, seguridad, QA, finanzas)
-├── .github\workflows\       Respaldo diario
 ├── backend\
 │   ├── app\
 │   │   ├── dominio\         Lógica pura: cortes, MSI, recurrencias, moneda
@@ -256,7 +249,7 @@ Con el backend en marcha, la documentación de la API está en
 `scripts\desplegar.py --entorno produccion` corre las pruebas, compila la interfaz,
 aplica las migraciones y publica el Worker con su contenedor. Se niega a empezar si el
 árbol de git tiene cambios sin confirmar. Los pasos para montar producción desde cero
-(Supabase, Cloudflare, Resend, GitHub, migración de datos) y la revisión mensual del
+(Supabase, Cloudflare, Resend, migración de datos) y la revisión mensual del
 uso están en [docs/despliegue.md](docs/despliegue.md).
 
 El contenedor cobra por horas encendido y Cloudflare no ofrece tope de gasto, así que

@@ -85,7 +85,7 @@ obligatorias, y quien las cambie debe revisar `docs/despliegue.md`:
 3. Nada despierta al contenedor sin necesidad: la interfaz son archivos estáticos; el
    Worker responde solo el 401 sin sesión y `/api/estado`; entrar, salir, renovar el
    token y recuperar la contraseña van directo a Supabase; no hay monitores externos
-   contra la app y el respaldo se conecta directo a Supabase; el
+   contra la app y el respaldo se hace desde la propia app; el
    frontend conserva `refetchOnWindowFocus: false`, `staleTime` de 30 s y ninguna
    consulta periódica.
 4. Arranque rápido: las migraciones corren al publicar, no al arrancar; la imagen es

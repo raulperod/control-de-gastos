@@ -384,7 +384,7 @@ sido unos 36 ms). En `nube\wrangler.produccion.jsonc` el contenedor queda restri
 
 2. **Cuentas.** Necesitas: Cloudflare con **Workers Paid** activo (paso 1 de «Pasos del
    dueño, en orden», arriba) y el dominio `raulperod.com` administrado en esa cuenta;
-   Supabase; Resend; y GitHub con un repositorio **privado** para este proyecto.
+   Supabase; y Resend.
 
 ### B. Proyecto de Supabase
 
@@ -510,14 +510,13 @@ antes que las plantillas.
     `db.<ref>.supabase.co`: el directo solo habla IPv6 y los ejecutores de GitHub no lo
     alcanzan. El usuario del pooler es `<rol>.<ref>`. Copia el servidor de **Connect >
     Session pooler** en el panel (algo como `aws-1-ca-central-1.pooler.supabase.com`; en
-    algunos proyectos empieza con `aws-1`). Necesitas cuatro, según quién las lea:
+    algunos proyectos empieza con `aws-1`). Necesitas tres, según quién las lea:
 
     | Para | Variable | Forma |
     |---|---|---|
     | Migraciones y `desplegar.py` | `FINANZAS_URL_MIGRACIONES_PRODUCCION` (y `FINANZAS_URL_MIGRACIONES` para `alembic`) | `postgresql+psycopg://postgres.<ref>:<contraseña de la base>@<servidor>:5432/postgres` |
     | La aplicación (secreto del Worker) | `FINANZAS_URL_BASE_DATOS` | `postgresql+psycopg://api_finanzas.<ref>:<contraseña A>@<servidor>:5432/postgres` |
     | `migrar_datos.py` y `restaurar_usuario.py` | `FINANZAS_URL_MIGRACION` (sin la **S** final) | `postgresql://postgres.<ref>:<contraseña de la base>@<servidor>:5432/postgres` |
-    | El respaldo (secreto de GitHub) | `FINANZAS_URL_RESPALDO` | `postgresql://respaldo_finanzas.<ref>:<contraseña B>@<servidor>:5432/postgres` |
 
     Dos detalles. `FINANZAS_URL_MIGRACIONES` (con S) y `FINANZAS_URL_MIGRACION` (sin S)
     son variables distintas, de herramientas distintas. Y SQLAlchemy lleva
@@ -525,7 +524,7 @@ antes que las plantillas.
     `postgresql://`. Si una contraseña tiene `@`, `:`, `/`, `?`, `#` o `%` hay que
     codificarla en la URL; es más fácil generarla solo con letras y números.
 
-    `<contraseña A>` y `<contraseña B>` se crean en el paso 15.
+    `<contraseña A>` se crea en el paso 15.
 
     **TLS verificado.** La conexión debe comprobar el certificado de Supabase. Sin eso,
     `psycopg`, `psql` y `pg_dump` usan `sslmode=prefer`: cifran si pueden, pero no
@@ -539,12 +538,7 @@ antes que las plantillas.
       ante cualquier servidor que no sea de esta máquina, aunque la cadena diga otra
       cosa. Lee la cadena como libpq: un `host`, `hostaddr` o `service` en el query
       también cuenta como servidor remoto. La raíz va dentro de la imagen.
-    - `FINANZAS_URL_RESPALDO`: una URL `postgresql://` **sin ningún parámetro** después
-      de `?`. El flujo escribe la raíz y fija `PGSSLMODE=verify-full`, y se detiene si la
-      cadena trae parámetros, porque cualquiera de ellos ganaría sobre esas variables.
-
-    Cuando Supabase renueve su raíz, reemplaza el archivo y la copia que trae
-    `.github\workflows\respaldo.yml`; una prueba exige que coincidan y otra fija su huella.
+    Cuando Supabase renueve su raíz, reemplaza el archivo.
     En **Database > Settings > SSL Configuration** mantén activo **Enforce SSL on incoming
     connections**, para que el servidor tampoco acepte conexiones sin TLS.
 
@@ -559,18 +553,18 @@ antes que las plantillas.
 
     Crea el esquema `finanzas` con RLS y los roles `api_finanzas` y `respaldo_finanzas`,
     ambos **sin permiso de entrar** (`nologin`). La migración `20261107_c4e8f1a27b05`
-    crea el segundo, que solo puede leer. Volver a correrla no hace nada.
+    crea el segundo, que solo puede leer; lo usaba el respaldo de GitHub, ya retirado, y
+    se queda sin permiso de entrar. Volver a correrla no hace nada.
 
-15. **Contraseña y `login` para los dos roles.** En Supabase, **SQL Editor**, pega y
-    ejecuta, con dos contraseñas **distintas entre sí y distintas de la de la base**,
-    largas (24 caracteres o más) y generadas por un administrador de contraseñas:
+15. **Contraseña y `login` para `api_finanzas`.** En Supabase, **SQL Editor**, pega y
+    ejecuta, con una contraseña **distinta de la de la base**, larga (24 caracteres o
+    más) y generada por un administrador de contraseñas:
 
     ```sql
     alter role api_finanzas login password '<contraseña A>';
-    alter role respaldo_finanzas login password '<contraseña B>';
     ```
 
-    Sin comillas simples dentro de la contraseña. Con ellas armas las cadenas del paso 13.
+    Sin comillas simples dentro de la contraseña. Con ella armas la cadena del paso 13.
 
 ### E. Cloudflare
 
@@ -661,89 +655,16 @@ Solo tú, por ahora: **no invites a nadie más hasta terminar el bloque H**, por
     mira **Logs** en Resend y la carpeta de no deseados. La cuenta nace con las
     etiquetas iniciales y la configuración.
 
-### G. Respaldos diarios en GitHub
+### G. Respaldos
 
-Este bloque va **antes** de migrar tus datos: los datos reales no deben existir un solo
-día sin respaldo.
+22. **Respaldo desde la aplicación.** En *Ajustes → Respaldo* cada persona descarga sus
+    datos en un archivo `.cgr`, cifrado en el navegador con una contraseña que nunca llega
+    al servidor. Haz el primero antes de migrar tus datos y guárdalo fuera del equipo,
+    con su contraseña en tu administrador de contraseñas. El Panel recuerda hacer uno
+    nuevo cada 7 días. Sin la contraseña, el archivo no se puede abrir.
 
-22. **Llave `age` poscuántica.** En tu equipo, con `age` **1.4.0 o posterior** (descárgalo
-    de su página de versiones en GitHub; `age --version` lo dice). Desde la 1.4,
-    `age-keygen` genera por omisión una llave híbrida ML-KEM-768 + X25519; con la 1.3
-    hay que pedirla con `age-keygen -pq`:
-
-    ```bat
-    age-keygen -o llave-age.txt
-    ```
-
-    Imprime `Public key: age1pq1...`, una línea larga (unos dos mil caracteres). Si
-    empieza con `age1` sin `pq1`, es una llave X25519 sola: el flujo de respaldo se niega
-    a usarla, porque lo cifrado con ella podría descifrarse en el futuro con una
-    computadora cuántica. **Solo la llave pública sale de tu equipo.** El
-    archivo `llave-age.txt` es la privada: guárdala fuera de línea (administrador de
-    contraseñas, o impresa en papel) y bórrala de carpetas sincronizadas y de Descargas.
-    **Si la pierdes, todos los respaldos quedan ilegibles.** Nunca la pegues en el
-    repositorio, en un chat ni en GitHub.
-
-23. **Repositorio privado, secreto y variables.** El repositorio ya existe
-    (`github.com/raulperod/ControlDeGastos`). Primero comprueba que sea **privado**:
-    **Settings > General**, al final, **Danger Zone > Change repository visibility**
-    debe decir que hoy es privado. Si es público, cámbialo antes de guardar nada.
-    Después, en **Settings > Secrets and variables > Actions**:
-
-    | Dónde | Nombre | Valor |
-    |---|---|---|
-    | **Secrets** | `FINANZAS_URL_RESPALDO` | la cadena de respaldo del paso 13 |
-    | **Variables** | `LLAVE_PUBLICA_AGE` | `age1pq1...`, la pública del paso 22 |
-    | **Variables** | `FINANZAS_SUPABASE_URL` | `<URL>`, sin `/` final |
-    | **Variables** | `FINANZAS_SUPABASE_CLAVE_PUBLICABLE` | la llave `sb_publishable_...` |
-
-    Las tres variables son públicas por diseño (la llave publicable viaja en la
-    interfaz); solo la cadena de conexión es secreta.
-
-24. **Activar el flujo en `master` y hacer el primer respaldo.** La programación diaria
-    de `.github\workflows\respaldo.yml` (09:17 UTC, las 3:17 am de México) y el botón
-    **Run workflow** solo existen cuando el archivo está en la rama por omisión,
-    `master`. No hace falta fusionar toda la rama `nube`: el flujo no usa
-    `actions/checkout` ni ningún otro archivo de la rama, así que basta un commit en
-    `master` que agregue **solo** ese archivo. Eso no cambia la aplicación local de
-    `master` (`scripts\run.bat` sigue igual). **Es un cambio en `master` y un `push`: hazlo solo
-    con tu aprobación explícita.** Desde la carpeta de la versión local (rama `master`,
-    árbol limpio):
-
-    ```bat
-    git checkout nube -- .github/workflows/respaldo.yml
-    git commit -m "Respaldo diario de la nube"
-    git push
-    ```
-
-    Después, en **Actions > Respaldo diario > Run workflow** (`workflow_dispatch`), corre
-    uno a mano. Debe terminar en verde y dejar el artefacto `respaldo-finanzas` con
-    `respaldo-AAAA-MM-DD.dump.age` (se conserva 30 días). El trabajo falla a propósito si
-    el rol de respaldo no ve filas o si el archivo sale de menos de 4096 bytes: por eso
-    este paso va **después** de invitarte (paso 21), cuando la cuenta ya tiene las
-    etiquetas iniciales, y antes de migrar. Así, desde el primer día hay respaldo.
-
-25. **Probar la llave una vez.** Descarga el artefacto, descomprime el `.zip` y descifra:
-
-    ```bat
-    age -d -i llave-age.txt -o respaldo.dump respaldo-AAAA-MM-DD.dump.age
-    ```
-
-    Usa `-o`, no `>`: en PowerShell 5.1 la redirección `>` recodifica la salida binaria y
-    corrompe el volcado. Debe crear un `respaldo.dump` de varios KB sin errores. Es la única prueba de que
-    guardaste la llave correcta: hazla el primer día, no el día que necesites el
-    respaldo. Este es el simulacro de descifrado: hazlo **antes** de migrar tus datos. Borra `respaldo.dump` al terminar: tiene tus datos sin cifrar.
-
-26. **Revisar cada mes que sigan apareciendo respaldos.** GitHub desactiva las
-    ejecuciones programadas de un repositorio **público** tras 60 días sin actividad. Con
-    el repositorio privado no debería pasar, pero comprobarlo cada mes no cuesta nada. En **Actions**, la lista debe mostrar
-    una ejecución diaria en verde. Si ves un aviso de que el workflow está desactivado,
-    vuelve a activarlo desde esa pantalla.
-
-    **Pausa de Supabase.** El plan gratuito pausa el proyecto tras una semana sin
-    actividad. El mismo trabajo consulta la base y Auth cada día, como precaución para que no
-    se pause, pero no se ha verificado qué cuenta Supabase como actividad. Si algún día el panel
-    dice que el proyecto está pausado, pulsa **Restore project**.
+    Los pasos 23 a 26 de versiones anteriores de esta guía eran del respaldo diario en
+    GitHub Actions, retirado el 15 de diciembre de 2026.
 
 ### H. Tus datos
 
@@ -827,14 +748,8 @@ respaldo de producción, con Docker abierto y `npx supabase start` corriendo. Es
 única prueba contra datos reales antes de las dos migraciones: síguela al pie de la
 letra.
 
-1. Descarga el artefacto `respaldo-finanzas` más reciente de **Actions > Respaldo
-   diario**, descomprime el `.zip` y descifra con tu llave privada:
-
-   ```bat
-   age -d -i <llave privada> -o respaldo.dump respaldo-AAAA-MM-DD.dump.age
-   ```
-
-   La llave privada se queda donde la guardas siempre: no la copies al repositorio.
+1. Consigue un volcado reciente de producción, `respaldo.dump`, como se explica en
+   «Volcado de `pg_dump` de producción».
 2. Carga el respaldo en una base aparte del Supabase local, `respaldo_cargado`:
 
    ```bat
@@ -883,12 +798,18 @@ movimientos nuevos y restaura desde el último respaldo.
 
 ## Restaurar los datos de una persona desde un respaldo
 
-Para recuperar a **una** cuenta sin tocar a las demás. Todo en tu terminal, con Docker
-abierto y `npx supabase start` corriendo.
+**El camino normal es la aplicación.** Cada persona entra con su cuenta y, en *Ajustes →
+Respaldo → Restaurar un respaldo*, elige su archivo `.cgr` y escribe su contraseña. Se
+reemplazan todos sus datos en una sola transacción; las demás cuentas no se tocan.
+Funciona aunque la cuenta se haya vuelto a crear con otro UUID, o en un proyecto de
+Supabase nuevo, después de migrar e invitar a la persona.
 
-1. Descarga el artefacto `respaldo-finanzas` de **Actions > Respaldo diario** (elige la
-   ejecución con la fecha que quieras) y descomprime el `.zip`.
-2. Descifra con tu llave privada:
+Lo que sigue es para un volcado de `pg_dump` del esquema `finanzas`, por ejemplo uno
+hecho a mano como en «Volcado de `pg_dump` de producción». Todo en tu terminal, con
+Docker abierto y `npx supabase start` corriendo.
+
+1. Ten a la mano el volcado, `respaldo.dump`.
+2. Si lo guardaste cifrado con `age`, descífralo con tu llave privada:
 
    ```bat
    age -d -i <llave privada> -o respaldo.dump respaldo-AAAA-MM-DD.dump.age
@@ -941,47 +862,26 @@ abierto y `npx supabase start` corriendo.
    Users** muestra el UUID de cada una), porque el respaldo no la trae.
 5. Borra `respaldo.dump` y la base `respaldo_cargado`: tienen datos sin cifrar.
 
-## Cambiar a la llave `age` poscuántica
+## Volcado de `pg_dump` de producción
 
-Los respaldos de antes de diciembre de 2026 se cifraron para una llave X25519 sola
-(`age1...`). Desde la versión 1.4.0, el autor de `age` advierte que esas llaves ya no
-bastan para guardar algo muchos años: quien copie hoy un respaldo podría descifrarlo
-cuando exista una computadora cuántica capaz. Las llaves nuevas (`age1pq1...`) son
-híbridas ML-KEM-768 + X25519.
+Solo para ensayar una migración sobre datos reales o para tener una copia completa de
+todas las cuentas. Sale **en claro**: bórralo al terminar o cífralo enseguida. Con Docker
+abierto, desde la raíz, en **cmd** (no en PowerShell: su `>` corrompe datos binarios):
 
-El flujo de respaldo se niega a cifrar para una llave sin `pq1`. Por eso la variable
-cambia **antes** de que el flujo nuevo llegue a `master`; si no, el respaldo de esa
-noche falla, a propósito y avisando.
+```bat
+set FINANZAS_URL_MIGRACION=<la de restaurar_usuario.py del paso 13 de «Puesta en producción»>
+docker run --rm -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/raiz.crt -v "%CD%\backend\certificados\supabase-raiz.crt:/raiz.crt:ro" postgres:17 pg_dump --schema=finanzas --no-owner --no-privileges -Fc "%FINANZAS_URL_MIGRACION%" > respaldo.dump
+```
 
-1. **Generar la llave nueva** como en el paso 22, con `age` 1.4.0 o posterior, en otro
-   archivo (por ejemplo `llave-age-pq.txt`). Guárdala igual que la anterior: fuera de
-   línea, nunca en el repositorio ni en un chat.
-2. **Cambiar la variable.** GitHub, **Settings > Secrets and variables > Actions >
-   Variables**: `LLAVE_PUBLICA_AGE` = la línea `age1pq1...`. Es pública por diseño.
-3. **Subir el flujo nuevo a `master`** (push) y correr **Actions > Respaldo diario > Run
-   workflow**. Debe terminar en verde y mostrar `age --version` 1.4.0.
-4. **Probar la llave nueva** como en el paso 25, con `llave-age-pq.txt`. Tu `age` local
-   debe ser 1.3 o posterior para leer el formato nuevo.
-5. **Conservar la llave anterior** mientras existan respaldos viejos que quieras poder
-   abrir: los artefactos de GitHub vencen solos a los 30 días. Después puedes borrarla.
-6. **Copias de respaldos viejos fuera de GitHub** (descargadas a tu equipo o a otro
-   disco): siguen cifradas para la llave anterior. Vuelve a cifrarlas para la nueva o
-   bórralas. Para volver a cifrar sin dejar el respaldo en claro en el disco, encadena
-   los dos `age` en **cmd** (no en PowerShell: su `|` y su `>` corrompen datos binarios):
+La versión mayor de `pg_dump` debe coincidir con la de Postgres del proyecto (**Project
+Settings > Infrastructure**); hoy es la 17. El rol `postgres` de Supabase salta RLS, así
+que el volcado trae a todas las cuentas.
 
-   ```bat
-   age -d -i llave-age.txt respaldo-AAAA-MM-DD.dump.age | age -r <age1pq1...> -o respaldo-AAAA-MM-DD.pq.dump.age
-   age -d -i llave-age-pq.txt -o NUL respaldo-AAAA-MM-DD.pq.dump.age && echo se descifra
-   ```
+## Llave `age`
 
-   Cuando la segunda línea diga `se descifra`, **borra el original** `.dump.age`, y
-   también sus copias en carpetas sincronizadas o en otros discos. Mientras exista,
-   sigue siendo lo que alguien podría descifrar en el futuro, aunque ya no tengas la
-   llave vieja.
-
-Si el orden se invierte (el flujo viejo, con el `age` 1.1.1 de apt, recibe una llave
-`age1pq1...`), el respaldo también falla, pero con un error poco claro de `age` sobre el
-destinatario. No es otra avería: sube el flujo nuevo.
+El respaldo de GitHub ya no existe, pero conserva tu llave privada `age` mientras tengas
+archivos cifrados con ella, como `datos-sqlite-2026-12-05.tar.age`. Si la pierdes, esos
+archivos quedan ilegibles.
 
 ## Equipo perdido con el desbloqueo activo
 
@@ -1069,9 +969,8 @@ vigilancia es manual. Una vez al mes, y después de cualquier cambio de configur
    incluye 500 MB), usuarios activos y salida de datos. Y que el proyecto no esté
    pausado.
 3. **Resend.** Cuántos correos se enviaron contra el límite de tu plan.
-4. **GitHub.** Que haya un respaldo cifrado por cada día reciente (paso 26). Y que la
-   versión mayor de PostgreSQL de tu proyecto de Supabase (**Project Settings > Infrastructure**)
-   siga siendo la 17, que es la de `postgresql-client-17` en el flujo: si Supabase la sube,
-   `pg_dump` 17 se niega y el respaldo falla todos los días.
+4. **Respaldo.** Que tengas un respaldo de la aplicación de los últimos días, guardado
+   fuera del equipo. El plan gratuito de Supabase pausa el proyecto tras una semana sin
+   actividad: si el panel dice que está pausado, pulsa **Restore project**.
 5. **Tarifa de registros.** El 1 de diciembre de 2026 cambia la de Cloudflare: revisa,
    en el primer mes después de esa fecha, que el cobro no incluya registros (paso 19).

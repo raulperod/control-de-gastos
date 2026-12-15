@@ -1,4 +1,4 @@
-"""Respaldo diario (flujo de GitHub Actions) y restauración por usuario.
+"""Restauración por usuario desde un volcado de ``pg_dump``.
 
 Los datos son ficticios. La restauración se prueba con dos bases reales de Supabase
 local: el destino (la de siempre) y un origen aparte, ``respaldo_pruebas``, que hace
@@ -19,7 +19,6 @@ from uuid import UUID
 
 import psycopg
 import pytest
-import yaml
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -28,7 +27,6 @@ from pruebas.conftest import crear_usuario
 from pruebas.test_migrar_datos import crear_sqlite
 
 RAIZ = Path(__file__).resolve().parents[2]
-FLUJO = RAIZ / ".github" / "workflows" / "respaldo.yml"
 
 
 def _cargar(nombre: str):
@@ -48,66 +46,7 @@ CORREO_B = "restaura-b@pruebas.invalid"
 BASE_ORIGEN = "respaldo_pruebas"
 
 
-# ---------------------------------------------------------------------- el flujo
-
-
-@pytest.fixture(scope="module")
-def flujo() -> dict:
-    return yaml.safe_load(FLUJO.read_text(encoding="utf-8"))
-
-
-def _pasos(flujo: dict) -> list[dict]:
-    return flujo["jobs"]["respaldo"]["steps"]
-
-
-def _paso_con(flujo: dict, fragmento: str) -> dict:
-    return next(p for p in _pasos(flujo) if fragmento in p.get("run", ""))
-
-
-def test_el_flujo_cifra_antes_de_subir(flujo):
-    volcado = _paso_con(flujo, "pg_dump")["run"]
-    linea = next(l for l in volcado.splitlines() if "pg_dump" in l)
-    assert "| age -r " in linea and linea.index("pg_dump") < linea.index("| age -r ")
-    assert '> "$archivo"' in linea and 'archivo="respaldo-$(date -u +%F).dump.age"' in volcado
-    subida = next(p for p in _pasos(flujo) if str(p.get("uses", "")).startswith("actions/upload-artifact@"))
-    assert subida["with"]["path"] == "respaldo-*.dump.age"
-    # Nada en claro toca el disco: no hay redirecciones de pg_dump a un archivo.
-    assert "pg_dump" not in volcado.replace(linea, "")
-    assert subida["with"]["if-no-files-found"] == "error"
-
-
-def test_el_flujo_usa_row_security_y_retiene_30_dias(flujo):
-    volcado = _paso_con(flujo, "pg_dump")["run"]
-    for opcion in ("--schema=finanzas", "--enable-row-security", "--no-owner", "--no-privileges", "-Fc"):
-        assert opcion in volcado
-    subida = next(p for p in _pasos(flujo) if str(p.get("uses", "")).startswith("actions/upload-artifact@"))
-    assert subida["with"]["retention-days"] == 30
-    assert flujo["permissions"] == {"contents": "read"}
-    assert flujo[True]["schedule"] == [{"cron": "17 9 * * *"}]  # PyYAML lee «on» como True
-    assert "workflow_dispatch" in flujo[True]
-    assert flujo["jobs"]["respaldo"]["runs-on"] == "ubuntu-24.04"
-
-
-def test_el_flujo_no_imprime_secretos(flujo):
-    for paso in _pasos(flujo):
-        assert "secrets." not in paso.get("run", "")
-        assert "secrets." not in str(paso.get("with", ""))
-    paso = _paso_con(flujo, "pg_dump")
-    assert paso["env"]["FINANZAS_URL_RESPALDO"] == "${{ secrets.FINANZAS_URL_RESPALDO }}"
-    assert "vars.LLAVE_PUBLICA_AGE" in paso["env"]["LLAVE_PUBLICA_AGE"]
-    assert "set -x" not in paso["run"]
-    # La URL solo se usa como argumento de pg_dump, nunca en un echo.
-    assert not [l for l in paso["run"].splitlines() if "echo" in l and "FINANZAS_URL_RESPALDO" in l]
-
-
-def test_el_flujo_usa_las_herramientas_de_postgres_17(flujo):
-    # El ejecutor trae PostgreSQL 16 y su pg_wrapper elige esa versión aunque se instale la
-    # 17; pg_dump 16 se niega a volcar un servidor 17. Las de 17 deben ir primero en el PATH.
-    instalacion = _paso_con(flujo, "postgresql-client-17")["run"]
-    assert 'echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"' in instalacion
-    indice_instalacion = _pasos(flujo).index(_paso_con(flujo, "postgresql-client-17"))
-    assert indice_instalacion < _pasos(flujo).index(_paso_con(flujo, "psql"))
-    assert indice_instalacion < _pasos(flujo).index(_paso_con(flujo, "pg_dump --schema"))
+# ---------------------------------------------------------------------- la conexión
 
 
 @pytest.mark.parametrize("modulo", ["restaurar_usuario", "migrar_datos"])
@@ -125,121 +64,6 @@ def test_los_scripts_verifican_el_certificado_de_supabase(modulo, monkeypatch):
     with pytest.raises(psycopg.OperationalError):
         copia.conectar("postgresql://u:ficticia@aws-1-ejemplo.pooler.supabase.com:5432/postgres")
     assert recibido == {"sslmode": "verify-full", "sslrootcert": str(configuracion.CERTIFICADO_BASE_DATOS)}
-
-
-def test_el_flujo_verifica_el_certificado_de_supabase(flujo):
-    # Sin esto psql y pg_dump usan `prefer`: no verifican a quién le hablan y aceptan texto plano.
-    preparacion = _paso_con(flujo, "PGSSLROOTCERT")
-    assert 'echo "PGSSLMODE=verify-full" >> "$GITHUB_ENV"' in preparacion["run"]
-    assert 'echo "PGSSLROOTCERT=$RUNNER_TEMP/supabase-raiz.crt" >> "$GITHUB_ENV"' in preparacion["run"]
-    # La raíz escrita en el flujo es la misma que usa el backend.
-    raiz = configuracion.CERTIFICADO_BASE_DATOS.read_text(encoding="utf-8").strip()
-    assert raiz in preparacion["run"]
-    indice = _pasos(flujo).index(preparacion)
-    assert indice < _pasos(flujo).index(_paso_con(flujo, "psql"))
-    assert indice < _pasos(flujo).index(_paso_con(flujo, "pg_dump --schema"))
-
-
-GUARDIA_SIN_PARAMETROS = 'case "$FINANZAS_URL_RESPALDO" in *\\?*)'
-GUARDIA_DE_URL = 'case "$FINANZAS_URL_RESPALDO" in postgresql://*|postgres://*) ;; *)'
-
-
-@pytest.mark.parametrize("comando", ["psql ", "pg_dump "])
-def test_el_flujo_rechaza_parametros_en_la_cadena(flujo, comando):
-    # Un parámetro de la cadena (sslmode, host, service, aun %-codificado) ganaría sobre
-    # PGSSLMODE: los dos pasos que se conectan cortan antes.
-    paso = next(p for p in _pasos(flujo) if comando in p.get("run", ""))
-    lineas = paso["run"].splitlines()
-    guardia = next(i for i, l in enumerate(lineas) if l.strip() == GUARDIA_SIN_PARAMETROS)
-    assert "exit 1" in lineas[guardia + 1]
-    assert guardia < next(i for i, l in enumerate(lineas) if comando in l)
-
-
-def test_el_flujo_exige_una_url(flujo):
-    # Una cadena `host=... sslmode=...` no lleva `?` y esquivaría la otra guardia.
-    lineas = _paso_con(flujo, "psql ")["run"].splitlines()
-    guardia = next(i for i, l in enumerate(lineas) if l.strip() == GUARDIA_DE_URL)
-    assert "exit 1" in lineas[guardia + 1]
-
-
-def test_el_flujo_falla_si_pg_dump_falla(flujo):
-    paso = _paso_con(flujo, "pg_dump")
-    # El shell por omisión de Actions no trae pipefail: sin él, age cifraría la nada y el trabajo saldría en verde.
-    assert paso.get("shell") == "bash"
-    assert "pipefail" in paso["run"]
-    assert "wc -c" in paso["run"] and "test " in paso["run"] and "-ge" in paso["run"]
-    assert "exit 1" in paso["run"]
-
-
-def test_el_flujo_comprueba_que_el_rol_ve_filas_antes_de_volcar(flujo):
-    """Un volcado válido pero sin filas (falta la política o el rol es otro) pesaría más de 4096 bytes."""
-    pasos = _pasos(flujo)
-    guarda = _paso_con(flujo, "psql")
-    volcado = _paso_con(flujo, "pg_dump")
-    assert pasos.index(guarda) < pasos.index(volcado)
-    assert guarda is not volcado
-    assert guarda["env"]["FINANZAS_URL_RESPALDO"] == "${{ secrets.FINANZAS_URL_RESPALDO }}"
-    assert guarda.get("shell") == "bash" and "pipefail" in guarda["run"]
-    ejecucion = guarda["run"]
-    assert '"$FINANZAS_URL_RESPALDO"' in ejecucion
-    assert "finanzas.configuracion" in ejecucion and "finanzas.etiquetas" in ejecucion
-    assert "-Atc" in ejecucion or "-At" in ejecucion
-    assert '-gt 0' in ejecucion and "exit 1" in ejecucion
-    # Solo se imprime el conteo, nunca la conexión.
-    assert not [l for l in ejecucion.splitlines() if "echo" in l and "FINANZAS_URL_RESPALDO" in l]
-
-
-def test_el_flujo_documenta_el_pooler_en_modo_sesion():
-    texto = FLUJO.read_text(encoding="utf-8")
-    assert "Supavisor" in texto and "5432" in texto and "6543" in texto
-
-
-def test_el_flujo_instala_el_cliente_17_desde_pgdg_y_fija_versiones(flujo):
-    instalacion = _paso_con(flujo, "apt-get install")["run"]
-    assert "apt.postgresql.org" in instalacion and "postgresql-client-17" in instalacion
-    for paso in _pasos(flujo):
-        if "uses" in paso:
-            assert "@" in paso["uses"] and not paso["uses"].endswith("@main")
-
-
-VERSION_AGE = "v1.4.0"
-# SHA-256 que GitHub publica para age-v1.4.0-linux-amd64.tar.gz.
-RESUMEN_AGE = "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
-
-
-def test_el_flujo_instala_age_poscuantico_con_resumen_fijo(flujo):
-    # El age de apt en Ubuntu 24.04 es 1.1.1: no conoce los destinatarios `age1pq1`.
-    for paso in _pasos(flujo):
-        for linea in paso.get("run", "").splitlines():
-            if "apt-get install" in linea:
-                assert " age" not in linea.replace("ca-certificates", "")
-    instalacion = _paso_con(flujo, "age-v")["run"]
-    url = f"https://github.com/FiloSottile/age/releases/download/{VERSION_AGE}/age-{VERSION_AGE}-linux-amd64.tar.gz"
-    assert url in instalacion
-    assert f"{RESUMEN_AGE}  age.tar.gz" in instalacion and "sha256sum -c" in instalacion
-    lineas = instalacion.splitlines()
-    comprobar = next(i for i, l in enumerate(lineas) if "sha256sum -c" in l)
-    desempacar = next(i for i, l in enumerate(lineas) if "tar " in l)
-    assert comprobar < desempacar
-    assert "set -euo pipefail" in instalacion
-    indice = _pasos(flujo).index(_paso_con(flujo, "age-v"))
-    assert indice < _pasos(flujo).index(_paso_con(flujo, "pg_dump --schema"))
-
-
-def test_el_flujo_solo_cifra_con_llave_poscuantica(flujo):
-    # Una llave X25519 sola (`age1...` sin `pq1`) se podría descifrar con una computadora
-    # cuántica: el respaldo se corta antes de volcar.
-    lineas = _paso_con(flujo, "pg_dump --schema")["run"].splitlines()
-    guardia = next(i for i, l in enumerate(lineas) if l.strip() == 'case "$LLAVE_PUBLICA_AGE" in age1pq1*) ;; *)')
-    assert "exit 1" in lineas[guardia + 1]
-    assert guardia < next(i for i, l in enumerate(lineas) if "pg_dump " in l)
-
-
-def test_el_flujo_mantiene_activo_el_proyecto(flujo):
-    paso = _paso_con(flujo, "/auth/v1/health")
-    assert paso["env"]["FINANZAS_SUPABASE_URL"] == "${{ vars.FINANZAS_SUPABASE_URL }}"
-    assert "vars." in paso["env"]["FINANZAS_SUPABASE_CLAVE_PUBLICABLE"]
-    assert "secrets." not in str(paso)
 
 
 # ---------------------------------------------------------------------- la restauración
@@ -728,7 +552,7 @@ def test_el_origen_se_imprime_como_url_sin_contrasena(monkeypatch, capsys, tmp_p
 
 
 def _ejecutar_pg_dump(tmp_path: Path) -> Path:
-    """``pg_dump`` real como ``respaldo_finanzas``, igual que el flujo; devuelve el volcado en claro."""
+    """``pg_dump`` real como ``respaldo_finanzas``, como un respaldo hecho a mano; devuelve el volcado en claro."""
     datos = carga.exigir_servidor_local(_url("postgres"))
     banderas = ["--schema=finanzas", "--enable-row-security", "--no-owner", "--no-privileges", "-Fc", "-U", "respaldo_finanzas", "-d", "postgres"]
     entorno = dict(os.environ, PGPASSWORD=CLAVE_TEMPORAL)

@@ -3,4 +3,3 @@
 # Solo para correr la suite; no van en la imagen
 pytest>=8.3,<9.0
 httpx>=0.27,<1.0                  # cliente de pruebas de la API
-pyyaml>=6.0,<7.0                  # lee el flujo de GitHub Actions en las pruebas

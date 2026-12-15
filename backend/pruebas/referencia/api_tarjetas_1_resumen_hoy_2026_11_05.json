@@ -1,0 +1,43 @@
+{
+  "cortes_pendientes": [
+    {
+      "fecha_corte": "2026-10-05",
+      "fecha_limite_pago": "2026-10-25",
+      "saldo_centavos": 1153488,
+      "vencido": true
+    }
+  ],
+  "credito_disponible_centavos": 5390434,
+  "deuda_utilizada_centavos": 2609566,
+  "dias_para_corte": 0,
+  "dias_para_limite_pago": 20,
+  "fecha_corte_actual": "2026-11-05",
+  "fecha_corte_anterior": "2026-10-05",
+  "fecha_limite_pago": "2026-11-25",
+  "fecha_limite_pago_anterior": "2026-10-25",
+  "gastos_periodo_centavos": 1039413,
+  "inicio_periodo": "2026-10-06",
+  "mensualidades_periodo_centavos": 83333,
+  "nivel_alerta": "medio",
+  "pago_para_no_generar_intereses_centavos": 1122746,
+  "pagos_periodo_centavos": 0,
+  "porcentaje_utilizacion": 32.62,
+  "proximo_pago_centavos": 1122746,
+  "proximo_pago_dias": 20,
+  "proximo_pago_es_corte_en_curso": true,
+  "proximo_pago_fecha": "2026-11-25",
+  "saldo_anterior_vencido": true,
+  "saldo_corte_anterior_centavos": 1153488,
+  "saldo_msi_pendiente_centavos": 499998,
+  "saldo_vencido_centavos": 1153488,
+  "tarjeta": {
+    "activa": true,
+    "alias": "Tarjeta Ficticia Cinco",
+    "banco": "Banco Ficticio",
+    "color": "#2563eb",
+    "dia_corte": 5,
+    "dia_limite_pago": 25,
+    "id": 1,
+    "limite_credito_centavos": 8000000
+  }
+}

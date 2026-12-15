@@ -1,0 +1,614 @@
+@import "tailwindcss";
+
+/*
+  Por omisión, `dark:` de Tailwind pregunta por `prefers-color-scheme`, que aquí
+  no manda: con el tema fijado en claro y Windows en oscuro, un `dark:algo`
+  escrito por reflejo se aplicaría igual. Se ata al mismo atributo que el resto
+  del modo oscuro. Hoy nadie la usa; esto es para que, si alguien lo hace, acierte.
+*/
+@custom-variant dark (&:where([data-esquema="oscuro"], [data-esquema="oscuro"] *));
+
+/*
+  Inter se empaqueta con la aplicación: sale de node_modules, Vite la copia a
+  dist/ y la sirve el propio backend. No hay CDN ni llamada a internet en tiempo
+  de ejecución, que es lo que prohíbe CLAUDE.md.
+
+  Es la alternativa libre más cercana a SF Pro, que no puede redistribuirse fuera
+  de equipos Apple. Se carga la variante con eje de tamaño óptico (`opsz`): es lo
+  que hace que SF se vea distinta a 12 y a 30 px —más abierta y espaciada en
+  chico, más cerrada en grande— y la razón por la que se prefiere a la variante
+  que solo tiene peso.
+
+  Cada @font-face declara su unicode-range, así que para español el navegador
+  descarga el subconjunto latino y nada más.
+*/
+@import "@fontsource-variable/inter/opsz.css";
+
+/*
+  Sistema visual: colores de sistema de Apple.
+
+  Superficies agrupadas —tarjetas blancas sobre gris claro, o gris casi negro
+  sobre negro en oscuro— y un solo acento azul para lo que se puede tocar. Verde,
+  rojo y naranja se reservan para lo que sube, lo que baja y lo que pide
+  atención: el color significa algo o no se usa.
+
+  Los valores parten de los de Apple, pero varios no cumplen 4.5:1 como texto
+  pequeño y el proyecto lo exige contra el fondo más oscuro en que aparece cada
+  uno. Donde Apple no llega, el tono se conserva y se oscurece lo justo:
+
+    acento     #007AFF da 4.0 sobre blanco -> #0066CC, el que usa apple.com
+               para enlaces. Los botones rellenos usan #0071E3 (blanco 4.70).
+    positivo   #248A3D da 4.4 -> #1E7B34
+    atención   #C93400 se confundía con el rojo -> #B25000, naranja de verdad
+    suave      el gris secundario de Apple (60 % de opacidad) da 3.5 -> #6A6A6F
+
+  Los tintes `-suave` van opacos y calculados sobre la superficie, no como
+  transparencias: así el contraste del texto encima es el que se midió y no
+  cambia según qué haya detrás.
+*/
+@theme {
+  /* Superficies */
+  --color-fondo: #f2f2f7;
+  --color-superficie: #ffffff;
+  /* Lo que flota: modales y menús. En claro coincide con la superficie; en
+     oscuro es más clara, porque ahí la elevación se dice con luz y no con
+     sombra, que sobre negro no se ve. */
+  --color-elevada: #ffffff;
+  /* Relleno de campos y botones secundarios. Traslúcido a propósito —es el
+     único—, para que funcione igual sobre una tarjeta que dentro de un modal. */
+  --color-control: rgba(118, 118, 128, 0.12);
+  /* Un escalón más: el relleno al pasar el ratón y el de la fila elegida en la
+     barra lateral. Apple los llama rellenos secundario y terciario. */
+  --color-control-intenso: rgba(118, 118, 128, 0.2);
+  /* El segmento elegido de un control segmentado: blanco sobre el riel gris en
+     claro, gris medio en oscuro. */
+  --color-segmento: #ffffff;
+
+  --color-borde: rgba(60, 60, 67, 0.18);
+  --color-borde-suave: rgba(60, 60, 67, 0.1);
+
+  /* Texto. Apple tiene un tercer nivel al 30 %, que como texto no se lee: aquí
+     `tenue` se iguala al secundario y la jerarquía la llevan tamaño y peso. */
+  --color-texto: #1d1d1f;
+  --color-suave: #6a6a6f;
+  --color-tenue: #6a6a6f;
+
+  --color-acento: #0066cc;
+  --color-acento-relleno: #0071e3;
+  --color-acento-suave: #e6f1fc;
+
+  --color-positivo: #1e7b34;
+  --color-positivo-suave: #e3f7e8;
+  --color-negativo: #d70015;
+  --color-negativo-suave: #ffebea;
+  --color-atencion: #b25000;
+  --color-atencion-suave: #fff0db;
+
+  /* El velo de un modal es negro en los dos modos: oscurece lo de atrás. Si
+     saliera del color del texto, en oscuro sería un velo blanco. */
+  --color-velo: rgba(0, 0, 0, 0.28);
+
+  --font-sans: "Inter Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+
+  /*
+    Interletraje por tamaño, con las «métricas dinámicas» que publica el autor de
+    Inter: tracking = -0.0223 + 0.185 * e^(-0.1745 * px), en em. Es el mismo
+    principio que las tablas de SF: cero a 12 px y cada vez más cerrado al
+    crecer, porque las letras grandes se leen más separadas de lo que están.
+
+    Va en el tema y no en una clase suelta, así que alcanza a todo el texto
+    —títulos, cifras, etiquetas— con la clase de tamaño que ya lleva.
+  */
+  --text-xs--letter-spacing: 0em;
+  --text-sm--letter-spacing: -0.006em;
+  --text-base--letter-spacing: -0.011em;
+  --text-lg--letter-spacing: -0.014em;
+  --text-xl--letter-spacing: -0.017em;
+  --text-2xl--letter-spacing: -0.019em;
+  --text-3xl--letter-spacing: -0.021em;
+
+  /* Radios de Apple: 8 px en controles, 12 en tarjetas, 14 en lo que flota. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.875rem;
+
+  /* Sombras neutras. La tarjeta lleva un filo de medio píxel más que sombra: en
+     el estilo agrupado de Apple la tarjeta se separa por el tono, no por flotar. */
+  --shadow-tarjeta: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-flotante:
+    0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.08),
+    0 16px 40px rgba(0, 0, 0, 0.16);
+
+  /* Cortes para monitores grandes. Tailwind llega hasta 2xl (1536 px), que se
+     queda corto: en un 1080p entra justo y en un ultrapanorámico sobra media
+     pantalla. `3xl` es el 1080p completo y `4xl` el ultrapanorámico.
+
+     La regla al usarlos: el ancho de más se gasta en *más columnas*, nunca en
+     estirar una fila. Una tabla de 2,400 px deja la fecha y el importe a dos
+     metros de distancia y se lee peor que una de 1,400.
+
+     Van en rem, no en píxeles, y no es cosmético: Tailwind agrupa los cortes
+     declarados en px antes que los suyos, que están en rem. Escritos como
+     `1920px` el bloque de 3xl salía en el CSS *antes* que el de xl, y con la
+     misma especificidad ganaba xl: las clases 3xl no llegaban a aplicarse nunca.
+     120rem = 1920px y 160rem = 2560px con la raíz de 16 px. */
+  --breakpoint-3xl: 120rem;
+  --breakpoint-4xl: 160rem;
+
+  /* Ancho máximo de una tabla. Más allá, las columnas se separan tanto que hay
+     que recorrer la pantalla entera para casar un concepto con su importe. */
+  --container-tabla: 1400px;
+
+  /*
+    Movimiento.
+
+    Apple describe sus animaciones con dos parámetros: amortiguación (cuánto se
+    pasa del destino) y respuesta (en cuántos segundos llega). Un resorte de
+    verdad hace falta cuando el dedo arrastra algo y suelta con velocidad: el
+    resorte arranca desde donde está y hereda esa velocidad. Aquí no hay ni un
+    gesto de arrastre —son formularios y tablas—, así que un resorte no se gana
+    los 30 KB de la librería y se aproxima con curvas.
+
+    `--ease-salida` es la inversa exacta de `--ease-entrada`: para
+    cubic-bezier(x1,y1,x2,y2) la inversa es (1-x2, 1-y2, 1-x1, 1-y1). Eso es lo
+    que hace que una ventana se vaya por el mismo camino por el que llegó, que es
+    lo que el ojo espera.
+  */
+  --ease-entrada: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-salida: cubic-bezier(1, 0, 0.68, 0.28);
+}
+
+/*
+  Modo oscuro. Por omisión sigue a Windows, como cualquier app de Apple; en
+  Ajustes → Apariencia se puede fijar claro u oscuro.
+
+  No se pregunta aquí por `prefers-color-scheme`: el esquema ya resuelto llega en
+  `data-esquema` sobre `<html>`, que pone `index.html` antes del primer cuadro y
+  mantiene `utilidades/apariencia.ts`. Con la consulta de medios haría falta un
+  segundo bloque idéntico para el oscuro forzado, y dos copias de la paleta
+  terminan por no decir lo mismo.
+
+  Se redefinen las mismas variables y nada más. Tailwind escribe sus utilidades
+  de color como `var(--color-…)`, y estas reglas van sin capa, así que ganan a
+  las de `@theme` sin que ninguna pantalla tenga que saber en qué modo está.
+
+  Superficies agrupadas de iOS: fondo negro, tarjetas #1C1C1E y lo que flota
+  #2C2C2E. Los colores son las variantes oscuras de Apple, subidas donde hacía
+  falta para cumplir 4.5:1 incluso en el caso más apretado: texto de color sobre
+  una caja gris dentro de un modal. Por eso el azul es #5AA9FF y no #0A84FF, y el
+  rojo #FF7B73 y no #FF453A.
+*/
+:root[data-esquema="oscuro"] {
+  color-scheme: dark;
+
+  --color-fondo: #000000;
+  --color-superficie: #1c1c1e;
+  --color-elevada: #2c2c2e;
+  --color-control: rgba(118, 118, 128, 0.18);
+  --color-control-intenso: rgba(118, 118, 128, 0.3);
+  /* Segmento elegido: #636366 daba 2.32:1 contra el riel (control sobre superficie); #76767b da 3.07:1. */
+  --color-segmento: #76767b;
+
+  --color-borde: rgba(84, 84, 88, 0.5);
+  --color-borde-suave: rgba(84, 84, 88, 0.3);
+
+  --color-texto: #f5f5f7;
+  --color-suave: #a3a3a8;
+  --color-tenue: #a3a3a8;
+
+  --color-acento: #5aa9ff;
+  --color-acento-relleno: #0071e3;
+  --color-acento-suave: #192f47;
+
+  --color-positivo: #30d158;
+  --color-positivo-suave: #203d28;
+  --color-negativo: #ff7b73;
+  --color-negativo-suave: #452323;
+  --color-atencion: #ff9f0a;
+  --color-atencion-suave: #45341a;
+
+  --color-velo: rgba(0, 0, 0, 0.5);
+}
+
+/* Tailwind resuelve las sombras al compilar, así que no siguen a las
+   variables: se sobrescriben aquí. En oscuro una sombra negra sobre negro no
+   se ve; lo que separa es un filo claro de medio píxel, como en macOS. */
+:root[data-esquema="oscuro"] .shadow-tarjeta {
+  --tw-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+}
+
+:root[data-esquema="oscuro"] .shadow-flotante {
+  --tw-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+/*
+  Cambio de tema: la ventana entera se funde en un cuarto de segundo en lugar de
+  saltar de brillo. La transición la arranca `utilidades/apariencia.ts` con la
+  API de transiciones de vista, que funde una foto de la ventana con la otra sin
+  tocar las transiciones de ningún elemento.
+
+  `pointer-events: none` deja pasar los clics a la página mientras dura: sin él
+  caerían en la foto, y un cambio automático de Windows en el momento equivocado
+  se tragaría un clic. Es un fundido de opacidad, sin desplazamiento, así que con
+  movimiento reducido se queda.
+*/
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: linear;
+}
+
+/*
+  Duraciones. Fuera de `@theme` porque no generan utilidades de Tailwind: se
+  consumen desde las clases de aquí abajo.
+
+  Equivalen a una respuesta de 0.12 s y 0.26 s con amortiguación 1.0 (sin rebote).
+  El rebote se reserva para lo que el usuario lanzó con el dedo, y aquí no hay
+  nada así: un menú que solo apareció y se pasa del destino se siente flojo.
+*/
+:root {
+  /* Que los controles nativos —calendarios, listas desplegables, barras de
+     desplazamiento— sigan al tema junto con todo lo demás. Claro por omisión; el
+     bloque oscuro lo pasa a `dark`. Con `light dark` seguirían a Windows aunque
+     el usuario hubiera fijado el tema claro. */
+  color-scheme: light;
+  /* Las casillas nativas —las que quedan, dentro de formularios con «Guardar»—
+     toman el acento de la aplicación y no el azul de Windows, que en oscuro es
+     otro tono: un solo acento, también en la letra pequeña. */
+  accent-color: var(--color-acento-relleno);
+
+  --duracion-presion: 120ms;
+  --duracion-aparecer: 260ms;
+  /* El velo se retira antes que la ventana. Al cerrar, el foco vuelve de
+     inmediato al control que abrió el diálogo, y un velo encima —oscuro y
+     desenfocado— le apaga el anillo de foco justo cuando hay que verlo. */
+  --duracion-velo-sale: 150ms;
+}
+
+html,
+body,
+#raiz {
+  height: 100%;
+}
+
+/*
+  La lista que despliega un `<select>` la pinta el sistema, y en Windows Chrome
+  le pone de fondo el del propio `<select>`. El nuestro es el gris translúcido de
+  los campos (`bg-control`), que sobre la ventana emergente queda casi blanco; en
+  oscuro, las opciones heredaban el texto claro y no se leía ninguna. Cada opción
+  lleva su fondo opaco del tema para que la lista no dependa de sobre qué se
+  pinte.
+*/
+select option,
+select optgroup {
+  background-color: var(--color-elevada);
+  color: var(--color-texto);
+}
+
+body {
+  background-color: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+  Barras de desplazamiento finas y del gris del sistema, como las superpuestas de
+  macOS. En Windows, sin esto, cada contenedor con desplazamiento dibuja la barra
+  clásica con flechas, que en la tira de secciones de la vista angosta ocupaba la
+  mitad de su alto.
+
+  `scrollbar-width` no se hereda, por eso va en `*`; `scrollbar-color` sí.
+*/
+* {
+  scrollbar-width: thin;
+}
+
+:root {
+  scrollbar-color: color-mix(in srgb, var(--color-suave) 45%, transparent) transparent;
+}
+
+/*
+  Las cifras se leen mejor alineadas cuando todas ocupan el mismo ancho.
+
+  El interletraje ya no vive aquí: lo pone el tema según el tamaño, igual que a
+  cualquier otro texto. Antes esta clase lo fijaba y había que corregirlo con
+  reglas del tipo `.cifra.text-3xl`, atadas a los nombres de Tailwind.
+*/
+.cifra {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+  Respuesta al presionar.
+
+  Una interfaz se siente muerta cuando el botón no acusa recibo hasta que sueltas.
+  `:active` se dispara al apoyar el dedo o el botón del ratón, que es el momento
+  correcto; esperar al `click` ya llega tarde.
+
+  `:not(:disabled)` importa: un botón apagado que se hunde al presionarlo está
+  diciendo que aceptó algo que en realidad ignoró.
+*/
+.pulsable {
+  transition:
+    transform var(--duracion-presion) var(--ease-salida),
+    background-color var(--duracion-presion) linear,
+    color var(--duracion-presion) linear,
+    border-color var(--duracion-presion) linear,
+    filter var(--duracion-presion) linear;
+}
+
+.pulsable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/*
+  Presión para un enlace dentro de una oración.
+
+  `transform` no tiene efecto sobre una caja en línea no reemplazada, que es lo
+  que es un `<a>` por omisión: ponerle `.pulsable` deja una clase que no hace
+  nada. Volverlo `inline-block` lo arreglaría, pero entonces deja de partirse
+  entre renglones y abre huecos en la prosa. La opacidad sí aplica en línea y
+  dice lo mismo.
+*/
+.pulsable-texto {
+  transition: opacity var(--duracion-presion) linear;
+}
+
+.pulsable-texto:active {
+  opacity: 0.55;
+}
+
+/*
+  Lo mismo para una superficie grande: una tarjeta entera que es un botón.
+
+  El 3 % que se ve discreto en un botón de 90 px son 12 px en una tarjeta de 400,
+  y eso ya no se lee como «lo presioné» sino como que la tarjeta se desfondó. El
+  desplazamiento aparente tiene que ser parecido, no el porcentaje.
+*/
+.pulsable-suave {
+  transition:
+    transform var(--duracion-presion) var(--ease-salida),
+    border-color var(--duracion-presion) linear;
+}
+
+.pulsable-suave:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+/*
+  Entrada y salida de una ventana modal.
+
+  Van como animaciones y no como transiciones por dos razones concretas:
+
+  1. Una animación arranca sola al montarse el elemento. Una transición necesita
+     que alguien cambie una clase en un segundo cuadro, y `requestAnimationFrame`
+     no corre cuando la ventana está en segundo plano: la ventana se quedaba
+     invisible para siempre.
+  2. Tailwind v4 no escribe `transform`, escribe las propiedades `scale` y
+     `translate` por separado. Una transición declarada sobre `transform` no
+     interpola ninguna de las dos, así que el escalado daba un brinco seco.
+
+  La salida recorre exactamente el camino inverso de la entrada, con la curva
+  inversa: se va por donde llegó.
+*/
+@keyframes modal-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-sale {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes desaparecer {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.modal-panel-entra {
+  animation: modal-entra var(--duracion-aparecer) var(--ease-entrada) both;
+}
+
+.modal-panel-sale {
+  animation: modal-sale var(--duracion-aparecer) var(--ease-salida) both;
+}
+
+.modal-velo-entra {
+  animation: aparecer var(--duracion-aparecer) var(--ease-entrada) both;
+}
+
+.modal-velo-sale {
+  animation: desaparecer var(--duracion-velo-sale) var(--ease-salida) both;
+}
+
+/*
+  Materiales.
+
+  Una barra o una ventana que flota sobre el contenido no es una franja opaca que
+  le roba alto a la pantalla: es una capa traslúcida por debajo de la cual el
+  contenido sigue corriendo. Eso es lo que dice de dónde a dónde llega cada cosa
+  sin necesidad de una línea divisoria.
+
+  `saturate` compensa que el desenfoque lava el color de lo que queda debajo.
+*/
+.material-flotante {
+  background-color: rgba(255, 255, 255, 0.72);
+  background-color: color-mix(in srgb, var(--color-superficie) 72%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* El velo de un modal oscurece **y** desenfoca: la tarea de atrás se empuja
+   hacia el fondo en vez de quedarse legible compitiendo por la atención. */
+.velo-modal {
+  background-color: var(--color-velo);
+  backdrop-filter: blur(3px);
+}
+
+/*
+  Borde de desplazamiento.
+
+  Donde el contenido sale de una caja con desplazamiento, las últimas filas se
+  desvanecen en lugar de cortarse contra el borde. El corte limpio dice «aquí se
+  acaba»; el desvanecido dice «sigue, baja a verlo», que es lo cierto.
+
+  Solo por abajo: arriba el encabezado fijo ya es material traslúcido y las filas
+  se le meten por debajo. Una máscara superior lo desvanecería también a él.
+*/
+.borde-desplazamiento {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent 100%);
+}
+
+/*
+  El foco siempre debe verse: la aplicación se puede usar solo con teclado.
+
+  El anillo abraza la forma del control, como en macOS: los navegadores actuales
+  hacen que el contorno siga el radio del elemento. Antes esta regla fijaba
+  `border-radius: 4px` y le cambiaba la forma a lo que recibía el foco —una
+  muestra de color circular se volvía un cuadro al llegar con Tab—.
+
+  Va sólido y no con la transparencia del anillo de macOS: un azul al 50 % sobre
+  blanco da 2.8:1, y un indicador de foco necesita al menos 3.
+*/
+:focus-visible {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 2px;
+}
+
+/*
+  Lo que recibe el foco por programa —el título al cambiar de pantalla, el
+  contenido al saltar el menú— no es un control: no se pulsa ni se escribe en
+  él, y un anillo ahí invitaría a hacer algo. El lector lo anuncia igual.
+*/
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/*
+  Movimiento reducido no quiere decir «sin respuesta»: quiere decir sin
+  desplazamientos ni escalados, que son los que marean. La opacidad y el color
+  se quedan, porque son los que explican que algo apareció, se confirmó o falló.
+
+  La regla anterior ponía toda duración en 0.01 ms, así que también apagaba esos
+  dos y dejaba la interfaz sin acuse de recibo de ninguna clase.
+
+  Lo que esta regla NO alcanza: Recharts anima desde JavaScript, no con CSS.
+  Por eso las gráficas consultan la preferencia por su cuenta en
+  `src/utilidades/movimiento.ts`.
+*/
+@media (prefers-reduced-motion: reduce) {
+  /*
+    Red de seguridad para las transiciones: quedan solo las propiedades que no
+    desplazan nada. Cualquier transición de posición, tamaño o escalado que se
+    agregue en el futuro muere aquí sin que haya que acordarse de ella.
+  */
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, background-color, color, border-color, filter !important;
+    transition-duration: 140ms !important;
+  }
+
+  /* El hundido se cambia por un atenuado: mismo acuse de recibo, sin movimiento. */
+  .pulsable:active:not(:disabled) {
+    transform: none;
+    opacity: 0.65;
+  }
+
+  /*
+    Las animaciones se enumeran una por una en vez de apagarlas todas con un
+    `animation-duration: 0.01ms !important` sobre `*`. Esa regla —la que había
+    antes— apagaba también los fundidos de opacidad, que son justamente el
+    reemplazo que pide una preferencia de menos movimiento, y dejaba la interfaz
+    sin acuse de recibo de ninguna clase.
+
+    La ventana se queda con el fundido y suelta el desplazamiento y el escalado.
+  */
+  .modal-panel-entra {
+    animation: aparecer 140ms linear both;
+  }
+
+  .modal-panel-sale {
+    animation: desaparecer 140ms linear both;
+  }
+
+  .modal-velo-entra,
+  .modal-velo-sale {
+    animation-duration: 140ms;
+    animation-timing-function: linear;
+  }
+
+  /*
+    El indicador de carga sigue girando a propósito. No desplaza contenido ni
+    ocupa media pantalla, y detenerlo lo deja igual que uno atorado: el usuario
+    concluye que la aplicación se colgó. Apple mantiene animados sus indicadores
+    de actividad por la misma razón.
+  */
+}
+
+/*
+  Con transparencia reducida, las superficies flotantes se vuelven sólidas en vez
+  de traslúcidas. Bajarle el desenfoque sin subirle la opacidad dejaría el texto
+  del fondo asomándose por debajo, que es peor que no tener material.
+*/
+@media (prefers-reduced-transparency: reduce) {
+  .material-flotante {
+    background-color: var(--color-superficie);
+    backdrop-filter: none;
+  }
+
+  .velo-modal {
+    background-color: rgba(0, 0, 0, 0.6);
+    backdrop-filter: none;
+  }
+}
+
+/* Con contraste alto, el borde define la superficie: el material deja de ser
+   suficiente para separar una capa de la de atrás. */
+@media (prefers-contrast: more) {
+  /* La barra gruesa es más fácil de encontrar y de agarrar. */
+  * {
+    scrollbar-width: auto;
+  }
+
+  :root {
+    scrollbar-color: var(--color-suave) transparent;
+  }
+
+  .material-flotante {
+    background-color: var(--color-superficie);
+    backdrop-filter: none;
+    border-color: var(--color-texto);
+  }
+}

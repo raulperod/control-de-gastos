@@ -1,0 +1,1708 @@
+{
+  "compromisos_creditos": [
+    {
+      "anio": 2026,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "nov 2026",
+      "mes": 11,
+      "total_centavos": 1002165
+    },
+    {
+      "anio": 2026,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "dic 2026",
+      "mes": 12,
+      "total_centavos": 1002165
+    },
+    {
+      "anio": 2027,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "ene 2027",
+      "mes": 1,
+      "total_centavos": 1002165
+    },
+    {
+      "anio": 2027,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "feb 2027",
+      "mes": 2,
+      "total_centavos": 1002165
+    },
+    {
+      "anio": 2027,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "mar 2027",
+      "mes": 3,
+      "total_centavos": 1002165
+    },
+    {
+      "anio": 2027,
+      "cantidad_pagos": 3,
+      "etiqueta_periodo": "abr 2027",
+      "mes": 4,
+      "total_centavos": 1002165
+    }
+  ],
+  "compromisos_msi": [
+    {
+      "anio": 2026,
+      "cantidad_mensualidades": 3,
+      "etiqueta_periodo": "nov 2026",
+      "mes": 11,
+      "total_centavos": 316666
+    },
+    {
+      "anio": 2026,
+      "cantidad_mensualidades": 3,
+      "etiqueta_periodo": "dic 2026",
+      "mes": 12,
+      "total_centavos": 316666
+    },
+    {
+      "anio": 2027,
+      "cantidad_mensualidades": 3,
+      "etiqueta_periodo": "ene 2027",
+      "mes": 1,
+      "total_centavos": 316666
+    },
+    {
+      "anio": 2027,
+      "cantidad_mensualidades": 2,
+      "etiqueta_periodo": "feb 2027",
+      "mes": 2,
+      "total_centavos": 216666
+    },
+    {
+      "anio": 2027,
+      "cantidad_mensualidades": 2,
+      "etiqueta_periodo": "mar 2027",
+      "mes": 3,
+      "total_centavos": 216666
+    },
+    {
+      "anio": 2027,
+      "cantidad_mensualidades": 1,
+      "etiqueta_periodo": "abr 2027",
+      "mes": 4,
+      "total_centavos": 133333
+    }
+  ],
+  "creditos": [
+    {
+      "capital_pendiente_centavos": 14108676,
+      "descripcion": "Crédito Automotriz Ficticio",
+      "descuenta_de_nomina": false,
+      "dia_pago_1": 15,
+      "dia_pago_2": null,
+      "estado": "activo",
+      "etiqueta": {
+        "activa": true,
+        "color": "#ffcc00",
+        "id": 2,
+        "nombre": "Gasolina"
+      },
+      "fecha_liquidacion": "2028-12-15",
+      "fecha_primer_pago": "2026-01-15",
+      "forma_pago": "debito",
+      "id": 1,
+      "institucion": "Banco Ficticio",
+      "interes_total_centavos": 3677952,
+      "monto_original_centavos": 18000000,
+      "num_pagos": 36,
+      "pago_centavos": 602165,
+      "pagos": [
+        {
+          "capital_centavos": 414665,
+          "fecha_pago": "2026-01-15",
+          "fecha_programada": "2026-01-15",
+          "id": 1,
+          "interes_centavos": 187500,
+          "monto_centavos": 602165,
+          "numero": 1,
+          "pagado": true,
+          "saldo_despues_centavos": 17585335
+        },
+        {
+          "capital_centavos": 418984,
+          "fecha_pago": "2026-02-15",
+          "fecha_programada": "2026-02-15",
+          "id": 2,
+          "interes_centavos": 183181,
+          "monto_centavos": 602165,
+          "numero": 2,
+          "pagado": true,
+          "saldo_despues_centavos": 17166351
+        },
+        {
+          "capital_centavos": 423349,
+          "fecha_pago": "2026-03-15",
+          "fecha_programada": "2026-03-15",
+          "id": 3,
+          "interes_centavos": 178816,
+          "monto_centavos": 602165,
+          "numero": 3,
+          "pagado": true,
+          "saldo_despues_centavos": 16743002
+        },
+        {
+          "capital_centavos": 427759,
+          "fecha_pago": "2026-04-15",
+          "fecha_programada": "2026-04-15",
+          "id": 4,
+          "interes_centavos": 174406,
+          "monto_centavos": 602165,
+          "numero": 4,
+          "pagado": true,
+          "saldo_despues_centavos": 16315243
+        },
+        {
+          "capital_centavos": 432215,
+          "fecha_pago": "2026-05-15",
+          "fecha_programada": "2026-05-15",
+          "id": 5,
+          "interes_centavos": 169950,
+          "monto_centavos": 602165,
+          "numero": 5,
+          "pagado": true,
+          "saldo_despues_centavos": 15883028
+        },
+        {
+          "capital_centavos": 436717,
+          "fecha_pago": "2026-06-15",
+          "fecha_programada": "2026-06-15",
+          "id": 6,
+          "interes_centavos": 165448,
+          "monto_centavos": 602165,
+          "numero": 6,
+          "pagado": true,
+          "saldo_despues_centavos": 15446311
+        },
+        {
+          "capital_centavos": 441266,
+          "fecha_pago": "2026-07-15",
+          "fecha_programada": "2026-07-15",
+          "id": 7,
+          "interes_centavos": 160899,
+          "monto_centavos": 602165,
+          "numero": 7,
+          "pagado": true,
+          "saldo_despues_centavos": 15005045
+        },
+        {
+          "capital_centavos": 445862,
+          "fecha_pago": "2026-08-15",
+          "fecha_programada": "2026-08-15",
+          "id": 8,
+          "interes_centavos": 156303,
+          "monto_centavos": 602165,
+          "numero": 8,
+          "pagado": true,
+          "saldo_despues_centavos": 14559183
+        },
+        {
+          "capital_centavos": 450507,
+          "fecha_pago": "2026-09-15",
+          "fecha_programada": "2026-09-15",
+          "id": 9,
+          "interes_centavos": 151658,
+          "monto_centavos": 602165,
+          "numero": 9,
+          "pagado": true,
+          "saldo_despues_centavos": 14108676
+        },
+        {
+          "capital_centavos": 455200,
+          "fecha_pago": null,
+          "fecha_programada": "2026-10-15",
+          "id": 10,
+          "interes_centavos": 146965,
+          "monto_centavos": 602165,
+          "numero": 10,
+          "pagado": false,
+          "saldo_despues_centavos": 13653476
+        },
+        {
+          "capital_centavos": 459941,
+          "fecha_pago": null,
+          "fecha_programada": "2026-11-15",
+          "id": 11,
+          "interes_centavos": 142224,
+          "monto_centavos": 602165,
+          "numero": 11,
+          "pagado": false,
+          "saldo_despues_centavos": 13193535
+        },
+        {
+          "capital_centavos": 464732,
+          "fecha_pago": null,
+          "fecha_programada": "2026-12-15",
+          "id": 12,
+          "interes_centavos": 137433,
+          "monto_centavos": 602165,
+          "numero": 12,
+          "pagado": false,
+          "saldo_despues_centavos": 12728803
+        },
+        {
+          "capital_centavos": 469573,
+          "fecha_pago": null,
+          "fecha_programada": "2027-01-15",
+          "id": 13,
+          "interes_centavos": 132592,
+          "monto_centavos": 602165,
+          "numero": 13,
+          "pagado": false,
+          "saldo_despues_centavos": 12259230
+        },
+        {
+          "capital_centavos": 474465,
+          "fecha_pago": null,
+          "fecha_programada": "2027-02-15",
+          "id": 14,
+          "interes_centavos": 127700,
+          "monto_centavos": 602165,
+          "numero": 14,
+          "pagado": false,
+          "saldo_despues_centavos": 11784765
+        },
+        {
+          "capital_centavos": 479407,
+          "fecha_pago": null,
+          "fecha_programada": "2027-03-15",
+          "id": 15,
+          "interes_centavos": 122758,
+          "monto_centavos": 602165,
+          "numero": 15,
+          "pagado": false,
+          "saldo_despues_centavos": 11305358
+        },
+        {
+          "capital_centavos": 484401,
+          "fecha_pago": null,
+          "fecha_programada": "2027-04-15",
+          "id": 16,
+          "interes_centavos": 117764,
+          "monto_centavos": 602165,
+          "numero": 16,
+          "pagado": false,
+          "saldo_despues_centavos": 10820957
+        },
+        {
+          "capital_centavos": 489447,
+          "fecha_pago": null,
+          "fecha_programada": "2027-05-15",
+          "id": 17,
+          "interes_centavos": 112718,
+          "monto_centavos": 602165,
+          "numero": 17,
+          "pagado": false,
+          "saldo_despues_centavos": 10331510
+        },
+        {
+          "capital_centavos": 494545,
+          "fecha_pago": null,
+          "fecha_programada": "2027-06-15",
+          "id": 18,
+          "interes_centavos": 107620,
+          "monto_centavos": 602165,
+          "numero": 18,
+          "pagado": false,
+          "saldo_despues_centavos": 9836965
+        },
+        {
+          "capital_centavos": 499697,
+          "fecha_pago": null,
+          "fecha_programada": "2027-07-15",
+          "id": 19,
+          "interes_centavos": 102468,
+          "monto_centavos": 602165,
+          "numero": 19,
+          "pagado": false,
+          "saldo_despues_centavos": 9337268
+        },
+        {
+          "capital_centavos": 504902,
+          "fecha_pago": null,
+          "fecha_programada": "2027-08-15",
+          "id": 20,
+          "interes_centavos": 97263,
+          "monto_centavos": 602165,
+          "numero": 20,
+          "pagado": false,
+          "saldo_despues_centavos": 8832366
+        },
+        {
+          "capital_centavos": 510161,
+          "fecha_pago": null,
+          "fecha_programada": "2027-09-15",
+          "id": 21,
+          "interes_centavos": 92004,
+          "monto_centavos": 602165,
+          "numero": 21,
+          "pagado": false,
+          "saldo_despues_centavos": 8322205
+        },
+        {
+          "capital_centavos": 515475,
+          "fecha_pago": null,
+          "fecha_programada": "2027-10-15",
+          "id": 22,
+          "interes_centavos": 86690,
+          "monto_centavos": 602165,
+          "numero": 22,
+          "pagado": false,
+          "saldo_despues_centavos": 7806730
+        },
+        {
+          "capital_centavos": 520845,
+          "fecha_pago": null,
+          "fecha_programada": "2027-11-15",
+          "id": 23,
+          "interes_centavos": 81320,
+          "monto_centavos": 602165,
+          "numero": 23,
+          "pagado": false,
+          "saldo_despues_centavos": 7285885
+        },
+        {
+          "capital_centavos": 526270,
+          "fecha_pago": null,
+          "fecha_programada": "2027-12-15",
+          "id": 24,
+          "interes_centavos": 75895,
+          "monto_centavos": 602165,
+          "numero": 24,
+          "pagado": false,
+          "saldo_despues_centavos": 6759615
+        },
+        {
+          "capital_centavos": 531752,
+          "fecha_pago": null,
+          "fecha_programada": "2028-01-15",
+          "id": 25,
+          "interes_centavos": 70413,
+          "monto_centavos": 602165,
+          "numero": 25,
+          "pagado": false,
+          "saldo_despues_centavos": 6227863
+        },
+        {
+          "capital_centavos": 537291,
+          "fecha_pago": null,
+          "fecha_programada": "2028-02-15",
+          "id": 26,
+          "interes_centavos": 64874,
+          "monto_centavos": 602165,
+          "numero": 26,
+          "pagado": false,
+          "saldo_despues_centavos": 5690572
+        },
+        {
+          "capital_centavos": 542888,
+          "fecha_pago": null,
+          "fecha_programada": "2028-03-15",
+          "id": 27,
+          "interes_centavos": 59277,
+          "monto_centavos": 602165,
+          "numero": 27,
+          "pagado": false,
+          "saldo_despues_centavos": 5147684
+        },
+        {
+          "capital_centavos": 548543,
+          "fecha_pago": null,
+          "fecha_programada": "2028-04-15",
+          "id": 28,
+          "interes_centavos": 53622,
+          "monto_centavos": 602165,
+          "numero": 28,
+          "pagado": false,
+          "saldo_despues_centavos": 4599141
+        },
+        {
+          "capital_centavos": 554257,
+          "fecha_pago": null,
+          "fecha_programada": "2028-05-15",
+          "id": 29,
+          "interes_centavos": 47908,
+          "monto_centavos": 602165,
+          "numero": 29,
+          "pagado": false,
+          "saldo_despues_centavos": 4044884
+        },
+        {
+          "capital_centavos": 560031,
+          "fecha_pago": null,
+          "fecha_programada": "2028-06-15",
+          "id": 30,
+          "interes_centavos": 42134,
+          "monto_centavos": 602165,
+          "numero": 30,
+          "pagado": false,
+          "saldo_despues_centavos": 3484853
+        },
+        {
+          "capital_centavos": 565864,
+          "fecha_pago": null,
+          "fecha_programada": "2028-07-15",
+          "id": 31,
+          "interes_centavos": 36301,
+          "monto_centavos": 602165,
+          "numero": 31,
+          "pagado": false,
+          "saldo_despues_centavos": 2918989
+        },
+        {
+          "capital_centavos": 571759,
+          "fecha_pago": null,
+          "fecha_programada": "2028-08-15",
+          "id": 32,
+          "interes_centavos": 30406,
+          "monto_centavos": 602165,
+          "numero": 32,
+          "pagado": false,
+          "saldo_despues_centavos": 2347230
+        },
+        {
+          "capital_centavos": 577715,
+          "fecha_pago": null,
+          "fecha_programada": "2028-09-15",
+          "id": 33,
+          "interes_centavos": 24450,
+          "monto_centavos": 602165,
+          "numero": 33,
+          "pagado": false,
+          "saldo_despues_centavos": 1769515
+        },
+        {
+          "capital_centavos": 583733,
+          "fecha_pago": null,
+          "fecha_programada": "2028-10-15",
+          "id": 34,
+          "interes_centavos": 18432,
+          "monto_centavos": 602165,
+          "numero": 34,
+          "pagado": false,
+          "saldo_despues_centavos": 1185782
+        },
+        {
+          "capital_centavos": 589813,
+          "fecha_pago": null,
+          "fecha_programada": "2028-11-15",
+          "id": 35,
+          "interes_centavos": 12352,
+          "monto_centavos": 602165,
+          "numero": 35,
+          "pagado": false,
+          "saldo_despues_centavos": 595969
+        },
+        {
+          "capital_centavos": 595969,
+          "fecha_pago": null,
+          "fecha_programada": "2028-12-15",
+          "id": 36,
+          "interes_centavos": 6208,
+          "monto_centavos": 602177,
+          "numero": 36,
+          "pagado": false,
+          "saldo_despues_centavos": 0
+        }
+      ],
+      "pagos_realizados": 9,
+      "pagos_vencidos": 1,
+      "periodicidad": "mensual",
+      "porcentaje_avance": 25.0,
+      "proximo_pago_centavos": 602165,
+      "proximo_pago_fecha": "2026-10-15",
+      "saldo_pendiente_centavos": 16258467,
+      "tasa_anual_bps": 1250,
+      "tipo": "automotriz",
+      "total_a_pagar_centavos": 21677952,
+      "total_pagado_centavos": 5419485
+    },
+    {
+      "capital_pendiente_centavos": null,
+      "descripcion": "Préstamo Personal Ficticio",
+      "descuenta_de_nomina": false,
+      "dia_pago_1": 28,
+      "dia_pago_2": null,
+      "estado": "activo",
+      "etiqueta": null,
+      "fecha_liquidacion": "2027-04-28",
+      "fecha_primer_pago": "2026-05-28",
+      "forma_pago": "efectivo",
+      "id": 2,
+      "institucion": "Banco Ficticio",
+      "interes_total_centavos": 0,
+      "monto_original_centavos": 1800000,
+      "num_pagos": 12,
+      "pago_centavos": 150000,
+      "pagos": [
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-05-28",
+          "fecha_programada": "2026-05-28",
+          "id": 37,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 1,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-06-28",
+          "fecha_programada": "2026-06-28",
+          "id": 38,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 2,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-07-28",
+          "fecha_programada": "2026-07-28",
+          "id": 39,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 3,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-08-28",
+          "fecha_programada": "2026-08-28",
+          "id": 40,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 4,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-09-28",
+          "fecha_programada": "2026-09-28",
+          "id": 41,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 5,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2026-10-28",
+          "id": 42,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 6,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2026-11-28",
+          "id": 43,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 7,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2026-12-28",
+          "id": 44,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 8,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-01-28",
+          "id": 45,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 9,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-02-28",
+          "id": 46,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 10,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-03-28",
+          "id": 47,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 11,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-04-28",
+          "id": 48,
+          "interes_centavos": null,
+          "monto_centavos": 150000,
+          "numero": 12,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        }
+      ],
+      "pagos_realizados": 5,
+      "pagos_vencidos": 1,
+      "periodicidad": "mensual",
+      "porcentaje_avance": 41.7,
+      "proximo_pago_centavos": 150000,
+      "proximo_pago_fecha": "2026-10-28",
+      "saldo_pendiente_centavos": 1050000,
+      "tasa_anual_bps": null,
+      "tipo": "personal",
+      "total_a_pagar_centavos": 1800000,
+      "total_pagado_centavos": 750000
+    },
+    {
+      "capital_pendiente_centavos": null,
+      "descripcion": "Crédito de Nómina Ficticio",
+      "descuenta_de_nomina": true,
+      "dia_pago_1": 1,
+      "dia_pago_2": null,
+      "estado": "activo",
+      "etiqueta": null,
+      "fecha_liquidacion": "2027-04-01",
+      "fecha_primer_pago": "2026-07-01",
+      "forma_pago": "descuento_nomina",
+      "id": 3,
+      "institucion": "Empresa Ejemplo",
+      "interes_total_centavos": 0,
+      "monto_original_centavos": 2500000,
+      "num_pagos": 10,
+      "pago_centavos": 250000,
+      "pagos": [
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-07-01",
+          "fecha_programada": "2026-07-01",
+          "id": 49,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 1,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-08-01",
+          "fecha_programada": "2026-08-01",
+          "id": 50,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 2,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-09-01",
+          "fecha_programada": "2026-09-01",
+          "id": 51,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 3,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": "2026-10-01",
+          "fecha_programada": "2026-10-01",
+          "id": 52,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 4,
+          "pagado": true,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2026-11-01",
+          "id": 53,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 5,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2026-12-01",
+          "id": 54,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 6,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-01-01",
+          "id": 55,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 7,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-02-01",
+          "id": 56,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 8,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-03-01",
+          "id": 57,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 9,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        },
+        {
+          "capital_centavos": null,
+          "fecha_pago": null,
+          "fecha_programada": "2027-04-01",
+          "id": 58,
+          "interes_centavos": null,
+          "monto_centavos": 250000,
+          "numero": 10,
+          "pagado": false,
+          "saldo_despues_centavos": null
+        }
+      ],
+      "pagos_realizados": 4,
+      "pagos_vencidos": 1,
+      "periodicidad": "mensual",
+      "porcentaje_avance": 40.0,
+      "proximo_pago_centavos": 250000,
+      "proximo_pago_fecha": "2026-11-01",
+      "saldo_pendiente_centavos": 1500000,
+      "tasa_anual_bps": null,
+      "tipo": "nomina",
+      "total_a_pagar_centavos": 2500000,
+      "total_pagado_centavos": 1000000
+    }
+  ],
+  "evolucion": [
+    {
+      "anio": 2025,
+      "balance_centavos": 499947,
+      "etiqueta_periodo": "dic 2025",
+      "gastos_centavos": 4024056,
+      "ingresos_centavos": 4524003,
+      "mes": 12
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1400062,
+      "etiqueta_periodo": "ene 2026",
+      "gastos_centavos": 5026065,
+      "ingresos_centavos": 3626003,
+      "mes": 1
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -2625852,
+      "etiqueta_periodo": "feb 2026",
+      "gastos_centavos": 6253855,
+      "ingresos_centavos": 3628003,
+      "mes": 2
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1687892,
+      "etiqueta_periodo": "mar 2026",
+      "gastos_centavos": 5317895,
+      "ingresos_centavos": 3630003,
+      "mes": 3
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1673891,
+      "etiqueta_periodo": "abr 2026",
+      "gastos_centavos": 5305894,
+      "ingresos_centavos": 3632003,
+      "mes": 4
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1074657,
+      "etiqueta_periodo": "may 2026",
+      "gastos_centavos": 4708660,
+      "ingresos_centavos": 3634003,
+      "mes": 5
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1459391,
+      "etiqueta_periodo": "jun 2026",
+      "gastos_centavos": 5995394,
+      "ingresos_centavos": 4536003,
+      "mes": 6
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -2694497,
+      "etiqueta_periodo": "jul 2026",
+      "gastos_centavos": 6332500,
+      "ingresos_centavos": 3638003,
+      "mes": 7
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1620016,
+      "etiqueta_periodo": "ago 2026",
+      "gastos_centavos": 5260019,
+      "ingresos_centavos": 3640003,
+      "mes": 8
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -2255147,
+      "etiqueta_periodo": "sep 2026",
+      "gastos_centavos": 5897150,
+      "ingresos_centavos": 3642003,
+      "mes": 9
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -1785265,
+      "etiqueta_periodo": "oct 2026",
+      "gastos_centavos": 5429268,
+      "ingresos_centavos": 3644003,
+      "mes": 10
+    },
+    {
+      "anio": 2026,
+      "balance_centavos": -2323544,
+      "etiqueta_periodo": "nov 2026",
+      "gastos_centavos": 4146545,
+      "ingresos_centavos": 1823001,
+      "mes": 11
+    }
+  ],
+  "gastos_pendientes": [
+    {
+      "descripcion": "Suscripción Ejemplo",
+      "dias_de_retraso": 56,
+      "fecha": "2026-09-10",
+      "monto_sugerido_centavos": 19900,
+      "parecido": null,
+      "recurrente_id": 1
+    },
+    {
+      "descripcion": "Suscripción Ejemplo",
+      "dias_de_retraso": 26,
+      "fecha": "2026-10-10",
+      "monto_sugerido_centavos": 19900,
+      "parecido": null,
+      "recurrente_id": 1
+    }
+  ],
+  "gastos_por_etiqueta": [
+    {
+      "color": "#a09689",
+      "etiqueta_id": null,
+      "nombre": "Sin etiqueta",
+      "porcentaje": 35.64,
+      "total_centavos": 1477875
+    },
+    {
+      "color": "#ffcc00",
+      "etiqueta_id": 2,
+      "nombre": "Gasolina",
+      "porcentaje": 16.77,
+      "total_centavos": 695451
+    },
+    {
+      "color": "#00c7be",
+      "etiqueta_id": 1,
+      "nombre": "Despensa",
+      "porcentaje": 13.18,
+      "total_centavos": 546595
+    },
+    {
+      "color": "#a2845e",
+      "etiqueta_id": 5,
+      "nombre": "Hogar",
+      "porcentaje": 9.04,
+      "total_centavos": 374840
+    },
+    {
+      "color": "#32ade6",
+      "etiqueta_id": 7,
+      "nombre": "Transporte",
+      "porcentaje": 5.67,
+      "total_centavos": 235126
+    },
+    {
+      "color": "#007aff",
+      "etiqueta_id": 6,
+      "nombre": "Educación",
+      "porcentaje": 4.52,
+      "total_centavos": 187614
+    },
+    {
+      "color": "#8e8e93",
+      "etiqueta_id": 10,
+      "nombre": "Servicios",
+      "porcentaje": 4.29,
+      "total_centavos": 177767
+    },
+    {
+      "color": "#30b0c7",
+      "etiqueta_id": 8,
+      "nombre": "Restaurantes",
+      "porcentaje": 3.93,
+      "total_centavos": 163054
+    },
+    {
+      "color": "#af52de",
+      "etiqueta_id": 4,
+      "nombre": "Entretenimiento",
+      "porcentaje": 2.58,
+      "total_centavos": 107148
+    },
+    {
+      "color": "#ff2d55",
+      "etiqueta_id": 3,
+      "nombre": "Salud",
+      "porcentaje": 2.3,
+      "total_centavos": 95508
+    },
+    {
+      "color": "#5856d6",
+      "etiqueta_id": 9,
+      "nombre": "Ropa",
+      "porcentaje": 2.06,
+      "total_centavos": 85567
+    }
+  ],
+  "hoy": "2026-11-05",
+  "ingresos_pendientes": [
+    {
+      "descripcion": "Nómina Recurrente Ficticia",
+      "dias_de_retraso": 21,
+      "fecha": "2026-10-15",
+      "monto_sugerido_centavos": 1500000,
+      "parecido": null,
+      "recurrente_id": 1
+    },
+    {
+      "descripcion": "Nómina Recurrente Ficticia",
+      "dias_de_retraso": 5,
+      "fecha": "2026-10-31",
+      "monto_sugerido_centavos": 1450000,
+      "parecido": null,
+      "recurrente_id": 1
+    }
+  ],
+  "metas": [],
+  "pagos_creditos_proximos": [
+    {
+      "credito_id": 1,
+      "descripcion": "Crédito Automotriz Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": -21,
+      "fecha_programada": "2026-10-15",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 602165,
+      "num_pagos": 36,
+      "numero": 10
+    },
+    {
+      "credito_id": 2,
+      "descripcion": "Préstamo Personal Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": -8,
+      "fecha_programada": "2026-10-28",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 150000,
+      "num_pagos": 12,
+      "numero": 6
+    },
+    {
+      "credito_id": 3,
+      "descripcion": "Crédito de Nómina Ficticio",
+      "descuenta_de_nomina": true,
+      "dias_restantes": -4,
+      "fecha_programada": "2026-11-01",
+      "institucion": "Empresa Ejemplo",
+      "monto_centavos": 250000,
+      "num_pagos": 10,
+      "numero": 5
+    },
+    {
+      "credito_id": 1,
+      "descripcion": "Crédito Automotriz Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": 10,
+      "fecha_programada": "2026-11-15",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 602165,
+      "num_pagos": 36,
+      "numero": 11
+    },
+    {
+      "credito_id": 2,
+      "descripcion": "Préstamo Personal Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": 23,
+      "fecha_programada": "2026-11-28",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 150000,
+      "num_pagos": 12,
+      "numero": 7
+    },
+    {
+      "credito_id": 3,
+      "descripcion": "Crédito de Nómina Ficticio",
+      "descuenta_de_nomina": true,
+      "dias_restantes": 26,
+      "fecha_programada": "2026-12-01",
+      "institucion": "Empresa Ejemplo",
+      "monto_centavos": 250000,
+      "num_pagos": 10,
+      "numero": 6
+    },
+    {
+      "credito_id": 1,
+      "descripcion": "Crédito Automotriz Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": 40,
+      "fecha_programada": "2026-12-15",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 602165,
+      "num_pagos": 36,
+      "numero": 12
+    },
+    {
+      "credito_id": 2,
+      "descripcion": "Préstamo Personal Ficticio",
+      "descuenta_de_nomina": false,
+      "dias_restantes": 53,
+      "fecha_programada": "2026-12-28",
+      "institucion": "Banco Ficticio",
+      "monto_centavos": 150000,
+      "num_pagos": 12,
+      "numero": 8
+    }
+  ],
+  "pagos_proximos": [
+    {
+      "color": "#0f766e",
+      "dias_restantes": -564,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-03-31",
+      "fecha_limite_pago": "2025-04-20",
+      "monto_centavos": 752931,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -534,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-04-30",
+      "fecha_limite_pago": "2025-05-20",
+      "monto_centavos": 815345,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -503,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-05-31",
+      "fecha_limite_pago": "2025-06-20",
+      "monto_centavos": 633809,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -473,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-06-30",
+      "fecha_limite_pago": "2025-07-20",
+      "monto_centavos": 643114,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -442,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-07-31",
+      "fecha_limite_pago": "2025-08-20",
+      "monto_centavos": 950569,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -411,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-08-31",
+      "fecha_limite_pago": "2025-09-20",
+      "monto_centavos": 1019033,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -381,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-09-30",
+      "fecha_limite_pago": "2025-10-20",
+      "monto_centavos": 399964,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -350,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-10-31",
+      "fecha_limite_pago": "2025-11-20",
+      "monto_centavos": 585793,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -320,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-11-30",
+      "fecha_limite_pago": "2025-12-20",
+      "monto_centavos": 904257,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -289,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2025-12-31",
+      "fecha_limite_pago": "2026-01-20",
+      "monto_centavos": 656814,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -258,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-01-31",
+      "fecha_limite_pago": "2026-02-20",
+      "monto_centavos": 1104356,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -230,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-02-28",
+      "fecha_limite_pago": "2026-03-20",
+      "monto_centavos": 922814,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -199,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-03-31",
+      "fecha_limite_pago": "2026-04-20",
+      "monto_centavos": 796997,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -169,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-04-30",
+      "fecha_limite_pago": "2026-05-20",
+      "monto_centavos": 989574,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -138,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-05-31",
+      "fecha_limite_pago": "2026-06-20",
+      "monto_centavos": 808038,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -108,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-06-30",
+      "fecha_limite_pago": "2026-07-20",
+      "monto_centavos": 803847,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -77,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-07-31",
+      "fecha_limite_pago": "2026-08-20",
+      "monto_centavos": 874798,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -46,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-08-31",
+      "fecha_limite_pago": "2026-09-20",
+      "monto_centavos": 1193262,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": -16,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-09-30",
+      "fecha_limite_pago": "2026-10-20",
+      "monto_centavos": 560697,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": true
+    },
+    {
+      "color": "#2563eb",
+      "dias_restantes": -11,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-10-05",
+      "fecha_limite_pago": "2026-10-25",
+      "monto_centavos": 1153488,
+      "tarjeta_alias": "Tarjeta Ficticia Cinco",
+      "tarjeta_id": 1,
+      "vencido": true
+    },
+    {
+      "color": "#7d3350",
+      "dias_restantes": 5,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-10-20",
+      "fecha_limite_pago": "2026-11-10",
+      "monto_centavos": 1108427,
+      "tarjeta_alias": "Tarjeta Ficticia Veinte",
+      "tarjeta_id": 2,
+      "vencido": false
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": 15,
+      "es_saldo_anterior": true,
+      "fecha_corte": "2026-10-31",
+      "fecha_limite_pago": "2026-11-20",
+      "monto_centavos": 760022,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": false
+    },
+    {
+      "color": "#2563eb",
+      "dias_restantes": 20,
+      "es_saldo_anterior": false,
+      "fecha_corte": null,
+      "fecha_limite_pago": "2026-11-25",
+      "monto_centavos": 1122746,
+      "tarjeta_alias": "Tarjeta Ficticia Cinco",
+      "tarjeta_id": 1,
+      "vencido": false
+    },
+    {
+      "color": "#7d3350",
+      "dias_restantes": 35,
+      "es_saldo_anterior": false,
+      "fecha_corte": null,
+      "fecha_limite_pago": "2026-12-10",
+      "monto_centavos": 451452,
+      "tarjeta_alias": "Tarjeta Ficticia Veinte",
+      "tarjeta_id": 2,
+      "vencido": false
+    },
+    {
+      "color": "#0f766e",
+      "dias_restantes": 45,
+      "es_saldo_anterior": false,
+      "fecha_corte": null,
+      "fecha_limite_pago": "2026-12-20",
+      "monto_centavos": 338518,
+      "tarjeta_alias": "Tarjeta Ficticia Treinta y Uno",
+      "tarjeta_id": 3,
+      "vencido": false
+    }
+  ],
+  "presupuestos_criticos": [
+    {
+      "anio": 2026,
+      "disponible_centavos": 0,
+      "etiqueta_color": "#ffcc00",
+      "etiqueta_id": 2,
+      "etiqueta_nombre": "Gasolina",
+      "gastado_centavos": 695451,
+      "mes": 11,
+      "monto_centavos": 605000,
+      "nivel_alerta": "excedido",
+      "porcentaje": 114.95
+    },
+    {
+      "anio": 2026,
+      "disponible_centavos": 60732,
+      "etiqueta_color": "#00c7be",
+      "etiqueta_id": 1,
+      "etiqueta_nombre": "Despensa",
+      "gastado_centavos": 546595,
+      "mes": 11,
+      "monto_centavos": 607327,
+      "nivel_alerta": "alerta",
+      "porcentaje": 90.0
+    },
+    {
+      "anio": 2026,
+      "disponible_centavos": 659492,
+      "etiqueta_color": "#ff2d55",
+      "etiqueta_id": 3,
+      "etiqueta_nombre": "Salud",
+      "gastado_centavos": 95508,
+      "mes": 11,
+      "monto_centavos": 755000,
+      "nivel_alerta": "normal",
+      "porcentaje": 12.65
+    }
+  ],
+  "resumen": {
+    "anio": 2026,
+    "balance_centavos": -2323544,
+    "etiqueta_periodo": "nov 2026",
+    "gastos_centavos": 4146545,
+    "gastos_directos_centavos": 2997714,
+    "gastos_mes_anterior_centavos": 5429268,
+    "ingresos_centavos": 1823001,
+    "ingresos_mes_anterior_centavos": 3644003,
+    "mensualidades_msi_centavos": 396666,
+    "mes": 11,
+    "pagos_credito_centavos": 752165,
+    "variacion_gastos_porcentaje": -23.63,
+    "variacion_ingresos_porcentaje": -49.97
+  },
+  "tarjetas": [
+    {
+      "cortes_pendientes": [
+        {
+          "fecha_corte": "2026-10-05",
+          "fecha_limite_pago": "2026-10-25",
+          "saldo_centavos": 1153488,
+          "vencido": true
+        }
+      ],
+      "credito_disponible_centavos": 5390434,
+      "deuda_utilizada_centavos": 2609566,
+      "dias_para_corte": 0,
+      "dias_para_limite_pago": 20,
+      "fecha_corte_actual": "2026-11-05",
+      "fecha_corte_anterior": "2026-10-05",
+      "fecha_limite_pago": "2026-11-25",
+      "fecha_limite_pago_anterior": "2026-10-25",
+      "gastos_periodo_centavos": 1039413,
+      "inicio_periodo": "2026-10-06",
+      "mensualidades_periodo_centavos": 83333,
+      "nivel_alerta": "medio",
+      "pago_para_no_generar_intereses_centavos": 1122746,
+      "pagos_periodo_centavos": 0,
+      "porcentaje_utilizacion": 32.62,
+      "proximo_pago_centavos": 1122746,
+      "proximo_pago_dias": 20,
+      "proximo_pago_es_corte_en_curso": true,
+      "proximo_pago_fecha": "2026-11-25",
+      "saldo_anterior_vencido": true,
+      "saldo_corte_anterior_centavos": 1153488,
+      "saldo_msi_pendiente_centavos": 499998,
+      "saldo_vencido_centavos": 1153488,
+      "tarjeta": {
+        "activa": true,
+        "alias": "Tarjeta Ficticia Cinco",
+        "banco": "Banco Ficticio",
+        "color": "#2563eb",
+        "dia_corte": 5,
+        "dia_limite_pago": 25,
+        "id": 1,
+        "limite_credito_centavos": 8000000
+      }
+    },
+    {
+      "cortes_pendientes": [
+        {
+          "fecha_corte": "2026-10-20",
+          "fecha_limite_pago": "2026-11-10",
+          "saldo_centavos": 1108427,
+          "vencido": false
+        }
+      ],
+      "credito_disponible_centavos": 6400121,
+      "deuda_utilizada_centavos": 1599879,
+      "dias_para_corte": 15,
+      "dias_para_limite_pago": 35,
+      "fecha_corte_actual": "2026-11-20",
+      "fecha_corte_anterior": "2026-10-20",
+      "fecha_limite_pago": "2026-12-10",
+      "fecha_limite_pago_anterior": "2026-11-10",
+      "gastos_periodo_centavos": 351452,
+      "inicio_periodo": "2026-10-21",
+      "mensualidades_periodo_centavos": 100000,
+      "nivel_alerta": "normal",
+      "pago_para_no_generar_intereses_centavos": 451452,
+      "pagos_periodo_centavos": 100000,
+      "porcentaje_utilizacion": 20.0,
+      "proximo_pago_centavos": 1108427,
+      "proximo_pago_dias": 5,
+      "proximo_pago_es_corte_en_curso": false,
+      "proximo_pago_fecha": "2026-11-10",
+      "saldo_anterior_vencido": false,
+      "saldo_corte_anterior_centavos": 1108427,
+      "saldo_msi_pendiente_centavos": 480000,
+      "saldo_vencido_centavos": 0,
+      "tarjeta": {
+        "activa": true,
+        "alias": "Tarjeta Ficticia Veinte",
+        "banco": "Banco Ficticio",
+        "color": "#7d3350",
+        "dia_corte": 20,
+        "dia_limite_pago": 10,
+        "id": 2,
+        "limite_credito_centavos": 8000000
+      }
+    },
+    {
+      "cortes_pendientes": [
+        {
+          "fecha_corte": "2025-03-31",
+          "fecha_limite_pago": "2025-04-20",
+          "saldo_centavos": 752931,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-04-30",
+          "fecha_limite_pago": "2025-05-20",
+          "saldo_centavos": 815345,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-05-31",
+          "fecha_limite_pago": "2025-06-20",
+          "saldo_centavos": 633809,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-06-30",
+          "fecha_limite_pago": "2025-07-20",
+          "saldo_centavos": 643114,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-07-31",
+          "fecha_limite_pago": "2025-08-20",
+          "saldo_centavos": 950569,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-08-31",
+          "fecha_limite_pago": "2025-09-20",
+          "saldo_centavos": 1019033,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-09-30",
+          "fecha_limite_pago": "2025-10-20",
+          "saldo_centavos": 399964,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-10-31",
+          "fecha_limite_pago": "2025-11-20",
+          "saldo_centavos": 585793,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-11-30",
+          "fecha_limite_pago": "2025-12-20",
+          "saldo_centavos": 904257,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2025-12-31",
+          "fecha_limite_pago": "2026-01-20",
+          "saldo_centavos": 656814,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-01-31",
+          "fecha_limite_pago": "2026-02-20",
+          "saldo_centavos": 1104356,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-02-28",
+          "fecha_limite_pago": "2026-03-20",
+          "saldo_centavos": 922814,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-03-31",
+          "fecha_limite_pago": "2026-04-20",
+          "saldo_centavos": 796997,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-04-30",
+          "fecha_limite_pago": "2026-05-20",
+          "saldo_centavos": 989574,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-05-31",
+          "fecha_limite_pago": "2026-06-20",
+          "saldo_centavos": 808038,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-06-30",
+          "fecha_limite_pago": "2026-07-20",
+          "saldo_centavos": 803847,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-07-31",
+          "fecha_limite_pago": "2026-08-20",
+          "saldo_centavos": 874798,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-08-31",
+          "fecha_limite_pago": "2026-09-20",
+          "saldo_centavos": 1193262,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-09-30",
+          "fecha_limite_pago": "2026-10-20",
+          "saldo_centavos": 560697,
+          "vencido": true
+        },
+        {
+          "fecha_corte": "2026-10-31",
+          "fecha_limite_pago": "2026-11-20",
+          "saldo_centavos": 760022,
+          "vencido": false
+        }
+      ],
+      "credito_disponible_centavos": 0,
+      "deuda_utilizada_centavos": 17447883,
+      "dias_para_corte": 25,
+      "dias_para_limite_pago": 45,
+      "fecha_corte_actual": "2026-11-30",
+      "fecha_corte_anterior": "2026-10-31",
+      "fecha_limite_pago": "2026-12-20",
+      "fecha_limite_pago_anterior": "2026-11-20",
+      "gastos_periodo_centavos": 205185,
+      "inicio_periodo": "2026-11-01",
+      "mensualidades_periodo_centavos": 133333,
+      "nivel_alerta": "alto",
+      "pago_para_no_generar_intereses_centavos": 338518,
+      "pagos_periodo_centavos": 133333,
+      "porcentaje_utilizacion": 218.1,
+      "proximo_pago_centavos": 760022,
+      "proximo_pago_dias": 15,
+      "proximo_pago_es_corte_en_curso": false,
+      "proximo_pago_fecha": "2026-11-20",
+      "saldo_anterior_vencido": true,
+      "saldo_corte_anterior_centavos": 16176034,
+      "saldo_msi_pendiente_centavos": 2266667,
+      "saldo_vencido_centavos": 15416012,
+      "tarjeta": {
+        "activa": true,
+        "alias": "Tarjeta Ficticia Treinta y Uno",
+        "banco": "Banco Ficticio",
+        "color": "#0f766e",
+        "dia_corte": 31,
+        "dia_limite_pago": 20,
+        "id": 3,
+        "limite_credito_centavos": 8000000
+      }
+    }
+  ]
+}

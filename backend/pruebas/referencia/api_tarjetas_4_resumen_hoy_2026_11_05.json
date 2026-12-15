@@ -1,0 +1,73 @@
+{
+  "cortes_pendientes": [
+    {
+      "fecha_corte": "2024-12-15",
+      "fecha_limite_pago": "2025-01-05",
+      "saldo_centavos": 22500,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-01-15",
+      "fecha_limite_pago": "2025-02-05",
+      "saldo_centavos": 22501,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-02-15",
+      "fecha_limite_pago": "2025-03-05",
+      "saldo_centavos": 22502,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-03-15",
+      "fecha_limite_pago": "2025-04-05",
+      "saldo_centavos": 22503,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-04-15",
+      "fecha_limite_pago": "2025-05-05",
+      "saldo_centavos": 22504,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-05-15",
+      "fecha_limite_pago": "2025-06-05",
+      "saldo_centavos": 22505,
+      "vencido": true
+    }
+  ],
+  "credito_disponible_centavos": 7864985,
+  "deuda_utilizada_centavos": 135015,
+  "dias_para_corte": 10,
+  "dias_para_limite_pago": 30,
+  "fecha_corte_actual": "2026-11-15",
+  "fecha_corte_anterior": "2026-10-15",
+  "fecha_limite_pago": "2026-12-05",
+  "fecha_limite_pago_anterior": "2026-11-05",
+  "gastos_periodo_centavos": 0,
+  "inicio_periodo": "2026-10-16",
+  "mensualidades_periodo_centavos": 0,
+  "nivel_alerta": "normal",
+  "pago_para_no_generar_intereses_centavos": 0,
+  "pagos_periodo_centavos": 0,
+  "porcentaje_utilizacion": 1.69,
+  "proximo_pago_centavos": null,
+  "proximo_pago_dias": null,
+  "proximo_pago_es_corte_en_curso": false,
+  "proximo_pago_fecha": null,
+  "saldo_anterior_vencido": true,
+  "saldo_corte_anterior_centavos": 135015,
+  "saldo_msi_pendiente_centavos": 0,
+  "saldo_vencido_centavos": 135015,
+  "tarjeta": {
+    "activa": false,
+    "alias": "Tarjeta Ficticia Inactiva",
+    "banco": "Banco Ficticio",
+    "color": "#8e8e93",
+    "dia_corte": 15,
+    "dia_limite_pago": 5,
+    "id": 4,
+    "limite_credito_centavos": 8000000
+  }
+}

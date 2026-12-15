@@ -1,0 +1,230 @@
+r"""Publica un entorno en Cloudflare, en orden y deteniéndose en el primer fallo.
+
+Uso desde la raíz del proyecto (``--entorno`` es obligatorio)::
+
+    set FINANZAS_URL_MIGRACIONES_ENSAYO=<conexión con un rol que puede cambiar el esquema>
+    backend\.venv\Scripts\python.exe scripts\desplegar.py --entorno ensayo
+
+    set FINANZAS_URL_MIGRACIONES_PRODUCCION=<ídem, del proyecto de producción>
+    backend\.venv\Scripts\python.exe scripts\desplegar.py --entorno produccion
+
+Cada entorno pide ``frontend\.env.<entorno>.local`` (git lo ignora) con
+``VITE_SUPABASE_URL`` y ``VITE_SUPABASE_PUBLISHABLE_KEY`` de su proyecto de Supabase.
+De ahí sale la única copia de la URL de Supabase: el despliegue la pasa al Worker con
+``--var``. Cada entorno publica con su propio archivo de Wrangler.
+
+``produccion`` se niega, antes de construir o publicar nada, si hay cambios sin commit
+o si la rama no es ``nube`` ni ``master``.
+
+La cadena de conexión nunca se imprime y solo la recibe el paso de ``alembic``. La
+suite del backend corre con las variables de Supabase local, no con las del entorno:
+vacía tablas y no debe tocar otra base.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+from urllib.parse import urlparse
+
+RAIZ = Path(__file__).resolve().parent.parent
+VARIABLES_DE_VITE = ("VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY")
+RAMAS_DE_PRODUCCION = ("nube", "master")
+ANFITRIONES_LOCALES = ("127.0.0.1", "localhost", "host.docker.internal")
+NPM = "npm.cmd" if os.name == "nt" else "npm"
+NPX = "npx.cmd" if os.name == "nt" else "npx"
+
+ENTORNO_PRUEBAS_LOCAL = {
+    "FINANZAS_URL_BASE_DATOS": "postgresql+psycopg://api_finanzas:pruebas-locales@127.0.0.1:55322/postgres",
+    "FINANZAS_URL_MIGRACIONES": "postgresql+psycopg://postgres:postgres@127.0.0.1:55322/postgres",
+    "FINANZAS_SUPABASE_URL": "http://127.0.0.1:55321",
+}
+
+
+class ErrorDelScript(Exception):
+    """Falla que se explica a la persona sin traza."""
+
+
+@dataclass(frozen=True)
+class Entorno:
+    nombre: str
+    variable_migraciones: str
+    wrangler: str
+    candados_de_git: bool = False
+
+    @property
+    def modo(self) -> str:
+        return self.nombre
+
+    @property
+    def archivo_env(self) -> str:
+        return f".env.{self.nombre}.local"
+
+
+ENTORNOS = {
+    "ensayo": Entorno("ensayo", "FINANZAS_URL_MIGRACIONES_ENSAYO", "wrangler.jsonc"),
+    "produccion": Entorno(
+        "produccion", "FINANZAS_URL_MIGRACIONES_PRODUCCION", "wrangler.produccion.jsonc", candados_de_git=True
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Paso:
+    nombre: str
+    comando: list[str]
+    cwd: Path
+    entorno_extra: dict[str, str] = field(default_factory=dict)
+
+
+def leer_url_migraciones(entorno: Entorno) -> str:
+    variable = entorno.variable_migraciones
+    url = os.environ.get(variable, "").strip()
+    if not url:
+        raise ErrorDelScript(
+            f"Falta la variable {variable} con la conexión de migraciones de {entorno.nombre}."
+        )
+    try:
+        anfitrion = urlparse(url).hostname
+    except ValueError:
+        anfitrion = None
+    if not anfitrion:
+        raise ErrorDelScript(f"{variable} no es una URL de conexión válida.")
+    if anfitrion in ANFITRIONES_LOCALES:
+        raise ErrorDelScript(
+            f"{variable} apunta a una base local ({anfitrion}); "
+            f"{entorno.nombre} se publica contra la base de la nube."
+        )
+    return url
+
+
+def leer_url_supabase(raiz: Path, entorno: Entorno) -> str:
+    archivo = raiz / "frontend" / entorno.archivo_env
+    ruta = f"frontend/{entorno.archivo_env}"
+    if not archivo.is_file():
+        raise ErrorDelScript(f"Falta {ruta} con VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.")
+    valores: dict[str, str] = {}
+    for linea in archivo.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        clave, _, valor = linea.partition("=")
+        valores[clave.strip()] = valor.strip().strip("\"'")
+    # Vite completa lo que falte con frontend/.env.local, que trae la llave de desarrollo local.
+    faltan = [clave for clave in VARIABLES_DE_VITE if not valores.get(clave)]
+    if faltan:
+        raise ErrorDelScript(f"{ruta} no define {' ni '.join(faltan)}.")
+    return valores["VITE_SUPABASE_URL"].rstrip("/")
+
+
+def salida_de_git(raiz: Path, *argumentos: str) -> str:
+    try:
+        resultado = subprocess.run(
+            ["git", *argumentos], cwd=raiz, capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError):
+        raise ErrorDelScript("No se pudo consultar git para validar el árbol de trabajo.") from None
+    return resultado.stdout
+
+
+def comprobar_candados(entorno: Entorno, raiz: Path) -> None:
+    if not entorno.candados_de_git:
+        return
+    if salida_de_git(raiz, "status", "--porcelain").strip():
+        raise ErrorDelScript(
+            f"Hay cambios sin commit; {entorno.nombre} solo se publica desde un árbol limpio."
+        )
+    rama = salida_de_git(raiz, "branch", "--show-current").strip()
+    if rama not in RAMAS_DE_PRODUCCION:
+        raise ErrorDelScript(
+            f"La rama actual («{rama or 'ninguna'}») no es una de {' ni '.join(RAMAS_DE_PRODUCCION)}; "
+            f"{entorno.nombre} solo se publica desde una de ellas."
+        )
+
+
+def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
+    entorno = ENTORNOS[nombre_entorno]
+    url_migraciones = leer_url_migraciones(entorno)
+    url_supabase = leer_url_supabase(raiz, entorno)
+    python_backend = raiz / "backend" / ".venv" / "Scripts" / "python.exe"
+    python = str(python_backend) if python_backend.exists() else sys.executable
+    backend, frontend, nube = raiz / "backend", raiz / "frontend", raiz / "nube"
+    return [
+        Paso("Pruebas del backend", [python, "-m", "pytest", "-q"], backend, dict(ENTORNO_PRUEBAS_LOCAL)),
+        Paso("Pruebas del frontend", [NPM, "run", "pruebas"], frontend),
+        Paso("Pruebas de nube", [NPM, "run", "pruebas"], nube),
+        Paso("Compilación del frontend", [NPM, "run", "build", "--", "--mode", entorno.modo], frontend),
+        Paso(
+            "Encabezados de seguridad",
+            ["node", "scripts/escribirEncabezados.ts"],
+            nube,
+            {"VITE_SUPABASE_URL": url_supabase},
+        ),
+        Paso(
+            "Migraciones de la base",
+            [python, "-m", "alembic", "upgrade", "head"],
+            backend,
+            {"FINANZAS_URL_MIGRACIONES": url_migraciones},
+        ),
+        Paso(
+            "Despliegue del Worker",
+            [NPX, "wrangler", "deploy", "-c", entorno.wrangler, "--var", f"FINANZAS_SUPABASE_URL:{url_supabase}"],
+            nube,
+        ),
+    ]
+
+
+def entorno_base() -> dict[str, str]:
+    """Entorno heredado sin conexiones a bases ni ``VITE_*`` del shell.
+
+    Cada conexión solo viaja en el ``entorno_extra`` del paso que la necesita, y Vite
+    prefiere las variables del shell sobre ``.env.<entorno>.local``.
+    """
+    ajenas = {
+        *(e.variable_migraciones for e in ENTORNOS.values()),
+        "FINANZAS_URL_MIGRACIONES",
+        "FINANZAS_URL_BASE_DATOS",
+    }
+    return {
+        clave: valor
+        for clave, valor in os.environ.items()
+        if clave not in ajenas and not clave.startswith("VITE_")
+    }
+
+
+def ejecutar(lista: list[Paso], correr: Callable | None = None, nombre_entorno: str = "") -> int:
+    correr = correr or subprocess.run
+    for numero, paso in enumerate(lista, start=1):
+        print(f"[{numero}/{len(lista)}] {paso.nombre}...")
+        try:
+            resultado = correr(paso.comando, cwd=paso.cwd, env={**entorno_base(), **paso.entorno_extra})
+        except OSError:
+            print(f"Falló el paso {numero} ({paso.nombre}): no se pudo ejecutar «{paso.comando[0]}».")
+            return 1
+        if resultado.returncode != 0:
+            print(f"Falló el paso {numero} ({paso.nombre}). No se ejecutaron los pasos siguientes.")
+            return resultado.returncode or 1
+    print(f"Publicación de {nombre_entorno or 'el entorno'} terminada.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    analizador = argparse.ArgumentParser(description="Publica un entorno en Cloudflare.")
+    analizador.add_argument("--entorno", required=True, choices=sorted(ENTORNOS))
+    nombre = analizador.parse_args(argv).entorno
+    try:
+        comprobar_candados(ENTORNOS[nombre], RAIZ)
+        lista = pasos(RAIZ, nombre)
+    except ErrorDelScript as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return ejecutar(lista, nombre_entorno=nombre)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

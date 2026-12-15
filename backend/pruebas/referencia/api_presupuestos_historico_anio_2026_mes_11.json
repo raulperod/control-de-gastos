@@ -1,0 +1,98 @@
+[
+  {
+    "anio": 2025,
+    "cumplido": true,
+    "etiqueta_periodo": "dic 2025",
+    "gastado_centavos": 1306051,
+    "mes": 12,
+    "presupuestado_centavos": 1650000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "ene 2026",
+    "gastado_centavos": 1924595,
+    "mes": 1,
+    "presupuestado_centavos": 1665000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "feb 2026",
+    "gastado_centavos": 1806031,
+    "mes": 2,
+    "presupuestado_centavos": 1680000
+  },
+  {
+    "anio": 2026,
+    "cumplido": true,
+    "etiqueta_periodo": "mar 2026",
+    "gastado_centavos": 1494509,
+    "mes": 3,
+    "presupuestado_centavos": 1695000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "abr 2026",
+    "gastado_centavos": 1960220,
+    "mes": 4,
+    "presupuestado_centavos": 1710000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "may 2026",
+    "gastado_centavos": 1747993,
+    "mes": 5,
+    "presupuestado_centavos": 1725000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "jun 2026",
+    "gastado_centavos": 1899485,
+    "mes": 6,
+    "presupuestado_centavos": 1740000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "jul 2026",
+    "gastado_centavos": 2753411,
+    "mes": 7,
+    "presupuestado_centavos": 1755000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "ago 2026",
+    "gastado_centavos": 1793084,
+    "mes": 8,
+    "presupuestado_centavos": 1770000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "sep 2026",
+    "gastado_centavos": 2145492,
+    "mes": 9,
+    "presupuestado_centavos": 1785000
+  },
+  {
+    "anio": 2026,
+    "cumplido": false,
+    "etiqueta_periodo": "oct 2026",
+    "gastado_centavos": 2332784,
+    "mes": 10,
+    "presupuestado_centavos": 1800000
+  },
+  {
+    "anio": 2026,
+    "cumplido": true,
+    "etiqueta_periodo": "nov 2026",
+    "gastado_centavos": 1337554,
+    "mes": 11,
+    "presupuestado_centavos": 1967327
+  }
+]

@@ -1,0 +1,27 @@
+# Dependencias del backend del sistema de control de gastos.
+# Todas se instalan localmente; la aplicación no hace llamadas a internet en ejecución.
+
+# API y servidor
+# Topes fijos a lo probado: una instalación nueva tomó fastapi 0.162 y starlette 1.10
+# sin avisar. Se suben a mano, con la suite en verde.
+fastapi>=0.115,<0.163
+starlette<1.11
+uvicorn[standard]>=0.32,<0.55
+
+# Validación de datos
+pydantic>=2.9,<3.0
+
+# Verificación del token de sesión de Supabase (ES256/RS256)
+PyJWT[crypto]>=2.15,<3.0
+# La trae PyJWT[crypto] sin cota: se fija para que la imagen no tome una vieja ni una
+# mayor sin probar. Se sube a mano, con la suite en verde.
+cryptography>=51.0,<52
+
+# Base de datos
+SQLAlchemy>=2.0.36,<3.0
+alembic>=1.14,<2.0
+psycopg[binary]>=3.2,<4.0
+tzdata>=2025.1
+
+# Exportación a hoja de cálculo
+openpyxl>=3.1,<4.0

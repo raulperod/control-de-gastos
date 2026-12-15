@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- La apariencia se aplica aquí, antes del primer cuadro y antes de la hoja de
+         estilos: si esperara a la aplicación, cada apertura mostraría un instante
+         el tema equivocado. Va en un archivo y no en línea porque la política de
+         contenido (script-src 'self') bloquea los scripts en línea, y debe ser
+         síncrono: sin type="module" ni defer. La lógica completa, y el seguimiento
+         en vivo de Windows, están en src/utilidades/apariencia.ts; public/
+         apariencia-inicial.js solo repite la resolución inicial, con la misma
+         clave y el mismo atributo. -->
+    <script src="/apariencia-inicial.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Control de gastos personales — uso local" />
+    <!-- Los iconos viven en frontend/public/, que Vite copia tal cual a la raíz de
+         dist/ en cada compilación. Dejarlos dentro de dist/ los borraría el
+         siguiente "npm run build". Todos son locales: nada se pide a internet. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <!-- El fondo de la ventana en claro; apariencia.ts lo cambia con el tema. -->
+    <meta name="theme-color" content="#f2f2f7" />
+    <title>Control de Gastos</title>
+  </head>
+  <body>
+    <div id="raiz"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

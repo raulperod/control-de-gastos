@@ -1,0 +1,14 @@
+{
+  // Solo para Windows, donde `wrangler dev` no corre contenedores. Ver docs/despliegue.md.
+  "name": "control-gastos-ensayo-sin-contenedor",
+  "main": "src/ensayoSinContenedor.ts",
+  "compatibility_date": "2026-11-05",
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "limits": { "cpu_ms": 50 },
+  "observability": { "enabled": false }
+}

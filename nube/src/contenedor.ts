@@ -1,0 +1,45 @@
+import { Container } from "@cloudflare/containers";
+import { DORMIR_TRAS, ESPERA_ARRANQUE_MS, PUERTO_CONTENEDOR } from "./ajustesContenedor";
+
+export interface VariablesDelContenedor {
+  FINANZAS_URL_BASE_DATOS: string;
+  FINANZAS_SUPABASE_URL: string;
+  FINANZAS_URL_LLAVES?: string;
+}
+
+export class ContenedorApi extends Container<VariablesDelContenedor> {
+  defaultPort = PUERTO_CONTENEDOR;
+  sleepAfter = DORMIR_TRAS;
+  // Alcanza Postgres y el JWKS de Supabase.
+  enableInternet = true;
+
+  constructor(ctx: ConstructorParameters<typeof Container>[0], env: VariablesDelContenedor) {
+    super(ctx, env);
+    const variables: Record<string, string> = {
+      FINANZAS_URL_BASE_DATOS: env.FINANZAS_URL_BASE_DATOS,
+      FINANZAS_SUPABASE_URL: env.FINANZAS_SUPABASE_URL,
+    };
+    if (env.FINANZAS_URL_LLAVES) variables.FINANZAS_URL_LLAVES = env.FINANZAS_URL_LLAVES;
+    this.envVars = variables;
+  }
+
+  // `containerFetch` espera 20 s fijos y no deja cambiarlo; se arranca antes con plazo propio.
+  // Si el arranque falla, la excepción llega al Worker, que responde 503.
+  override async fetch(peticion: Request): Promise<Response> {
+    // Como la librería: tras reiniciar el objeto, el estado guardado puede seguir sano con el contenedor apagado.
+    if (!this.ctx.container?.running || (await this.getState()).status !== "healthy") {
+      await this.startAndWaitForPorts({
+        ports: PUERTO_CONTENEDOR,
+        cancellationOptions: { portReadyTimeoutMS: ESPERA_ARRANQUE_MS },
+      });
+    }
+    return super.fetch(peticion);
+  }
+
+  // El error puede arrastrar la cadena de conexión: solo se registra el mensaje.
+  override onError(error: unknown): never {
+    const mensaje = error instanceof Error ? error.message : "error desconocido";
+    console.error("Falla del contenedor:", mensaje);
+    throw error;
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "anio": 2026,
+  "etiqueta_periodo": "ago 2026",
+  "mes": 8,
+  "movimientos": [
+    {
+      "descripcion": "Préstamo Personal Ficticio",
+      "detalle": "Pago 4 de 12 · Banco Ficticio",
+      "fecha": "2026-08-28",
+      "fecha_pago": "2026-08-28",
+      "monto_centavos": 150000,
+      "origen": "credito"
+    },
+    {
+      "descripcion": "Cine Ejemplo 2026-08 n.22",
+      "detalle": "Débito",
+      "fecha": "2026-08-26",
+      "fecha_pago": "2026-08-26",
+      "monto_centavos": 13879,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Supermercado Ejemplo 2026-08 n.33",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-25",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 100988,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Papelería Ejemplo 2026-08 n.5",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-25",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 129256,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Refrigerador Ejemplo",
+      "detalle": "Mensualidad 5 de 12 · Tarjeta Ficticia Cinco",
+      "fecha": "2026-08-05",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 83333,
+      "origen": "msi"
+    },
+    {
+      "descripcion": "Compra en el corte 1a 2026-08",
+      "detalle": "Crédito · Tarjeta Ficticia Cinco",
+      "fecha": "2026-08-05",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 45340,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Ferretería Ejemplo 2026-07 n.23",
+      "detalle": "Crédito · Tarjeta Ficticia Cinco",
+      "fecha": "2026-07-28",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 167069,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Restaurante Ejemplo 2026-07 n.11",
+      "detalle": "Crédito · Tarjeta Ficticia Cinco",
+      "fecha": "2026-07-24",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 72041,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Compra en el corte 1b 2026-07",
+      "detalle": "Crédito · Tarjeta Ficticia Cinco",
+      "fecha": "2026-07-06",
+      "fecha_pago": "2026-08-25",
+      "monto_centavos": 45656,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Gasolinera Ejemplo 2026-08 n.10",
+      "detalle": "Débito",
+      "fecha": "2026-08-22",
+      "fecha_pago": "2026-08-22",
+      "monto_centavos": 168851,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Papelería Ejemplo 2026-08 n.21",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-21",
+      "fecha_pago": "2026-08-21",
+      "monto_centavos": 5960,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Laptop Ejemplo",
+      "detalle": "Mensualidad 7 de 18 · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-31",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 133333,
+      "origen": "msi"
+    },
+    {
+      "descripcion": "Compra en el corte 3a 2026-07",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-31",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 47545,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Farmacia Ejemplo 2026-07 n.28",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-25",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 206664,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Tienda de Ropa Ejemplo 2026-07 n.16",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-21",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 111636,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Restaurante Ejemplo 2026-07 n.27",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-20",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 198745,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Farmacia Ejemplo 2026-07 n.4",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-17",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 16608,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Ferretería Ejemplo 2026-07 n.15",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-16",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 103717,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Restaurante Ejemplo 2026-07 n.3",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-12",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 8689,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Compra en el corte 3b 2026-06",
+      "detalle": "Crédito · Tarjeta Ficticia Treinta y Uno",
+      "fecha": "2026-07-01",
+      "fecha_pago": "2026-08-20",
+      "monto_centavos": 47861,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Gasolinera Ejemplo 2026-08 n.26",
+      "detalle": "Débito",
+      "fecha": "2026-08-18",
+      "fecha_pago": "2026-08-18",
+      "monto_centavos": 45555,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Supermercado Ejemplo 2026-08 n.9",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-17",
+      "fecha_pago": "2026-08-17",
+      "monto_centavos": 160932,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Crédito Automotriz Ficticio",
+      "detalle": "Pago 8 de 36 · Banco Ficticio",
+      "fecha": "2026-08-15",
+      "fecha_pago": "2026-08-15",
+      "monto_centavos": 602165,
+      "origen": "credito"
+    },
+    {
+      "descripcion": "Cine Ejemplo 2026-08 n.14",
+      "detalle": "Débito",
+      "fecha": "2026-08-14",
+      "fecha_pago": "2026-08-14",
+      "monto_centavos": 200527,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Supermercado Ejemplo 2026-08 n.25",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-13",
+      "fecha_pago": "2026-08-13",
+      "monto_centavos": 37636,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Gasolinera Ejemplo 2026-08 n.2",
+      "detalle": "Débito",
+      "fecha": "2026-08-10",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 105499,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Cine Ejemplo 2026-08 n.30",
+      "detalle": "Débito",
+      "fecha": "2026-08-10",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 77231,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Lavadora Ejemplo",
+      "detalle": "Mensualidad 3 de 6 · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-20",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 80000,
+      "origen": "msi"
+    },
+    {
+      "descripcion": "Compra en el corte 2a 2026-07",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-20",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 46434,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Tienda de Ropa Ejemplo 2026-07 n.32",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-17",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 238340,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Farmacia Ejemplo 2026-07 n.20",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-13",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 143312,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Ferretería Ejemplo 2026-07 n.31",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-12",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 230421,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Tienda de Ropa Ejemplo 2026-07 n.8",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-09",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 48284,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Restaurante Ejemplo 2026-07 n.19",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-08",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 135393,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Ferretería Ejemplo 2026-07 n.7",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-07-04",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 40365,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Farmacia Ejemplo 2026-06 n.28",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-06-22",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 101935,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Compra en el corte 2b 2026-06",
+      "detalle": "Crédito · Tarjeta Ficticia Veinte",
+      "fecha": "2026-06-21",
+      "fecha_pago": "2026-08-10",
+      "monto_centavos": 46750,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Papelería Ejemplo 2026-08 n.13",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-09",
+      "fecha_pago": "2026-08-09",
+      "monto_centavos": 192608,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Gasolinera Ejemplo 2026-08 n.18",
+      "detalle": "Débito",
+      "fecha": "2026-08-06",
+      "fecha_pago": "2026-08-06",
+      "monto_centavos": 232203,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Supermercado Ejemplo 2026-08 n.1",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-05",
+      "fecha_pago": "2026-08-05",
+      "monto_centavos": 97580,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Papelería Ejemplo 2026-08 n.29",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-05",
+      "fecha_pago": "2026-08-05",
+      "monto_centavos": 69312,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Gasolinera Ejemplo 2026-08 n.34",
+      "detalle": "Débito",
+      "fecha": "2026-08-02",
+      "fecha_pago": "2026-08-02",
+      "monto_centavos": 108907,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Cine Ejemplo 2026-08 n.6",
+      "detalle": "Débito",
+      "fecha": "2026-08-02",
+      "fecha_pago": "2026-08-02",
+      "monto_centavos": 137175,
+      "origen": "gasto"
+    },
+    {
+      "descripcion": "Supermercado Ejemplo 2026-08 n.17",
+      "detalle": "Efectivo",
+      "fecha": "2026-08-01",
+      "fecha_pago": "2026-08-01",
+      "monto_centavos": 224284,
+      "origen": "gasto"
+    }
+  ],
+  "total_centavos": 5260019
+}

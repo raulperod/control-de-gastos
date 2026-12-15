@@ -1,0 +1,48 @@
+# Base de datos y respaldos: NUNCA deben llegar al repositorio
+datos/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Entornos virtuales de Python
+backend/.venv/
+.venv/
+env/
+
+# Cachés de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+# Configuración local de Vite (llaves de Supabase del equipo): no se versiona.
+.env.local
+.env.*.local
+# Caché incremental de TypeScript: cambia en cada compilación y no aporta nada
+# al historial. Se versionó por error hasta agosto de 2026.
+*.tsbuildinfo
+
+# Editores y sistema operativo
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Archivos temporales
+*.tmp
+*.bak
+
+# Registros locales de las críticas de diseño
+.impeccable/
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+!backend/pruebas/datos/

@@ -1,0 +1,36 @@
+{
+  "name": "control-gastos",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-05",
+  "workers_dev": false,
+  "routes": [{ "pattern": "gastos.raulperod.com", "custom_domain": true }],
+  "preview_urls": false,
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "containers": [
+    {
+      "class_name": "ContenedorApi",
+      "image": "../backend/Dockerfile",
+      "max_instances": 1,
+      "instance_type": "standard-1",
+      // La base está en Montreal (ca-central-1) y cada consulta paga el viaje. Se midió que el
+      // contenedor sale por MIA (Miami); ENAM los mantiene en Norteamérica oriental.
+      "constraints": { "regions": ["ENAM"] }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "CONTENEDOR", "class_name": "ContenedorApi" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContenedorApi"] }],
+  "limits": { "cpu_ms": 50 },
+  "observability": { "enabled": false },
+  "vars": {
+    // La llena scripts/desplegar.py --entorno produccion con --var desde frontend/.env.produccion.local;
+    // en local sale de .dev.vars.
+    "FINANZAS_SUPABASE_URL": ""
+  }
+}

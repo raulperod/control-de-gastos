@@ -1,0 +1,47 @@
+{
+  "anio": 2026,
+  "hay_mes_anterior": true,
+  "mes": 11,
+  "nivel_alerta": "normal",
+  "porcentaje_total": 67.99,
+  "presupuestos": [
+    {
+      "anio": 2026,
+      "disponible_centavos": 0,
+      "etiqueta_color": "#ffcc00",
+      "etiqueta_id": 2,
+      "etiqueta_nombre": "Gasolina",
+      "gastado_centavos": 695451,
+      "mes": 11,
+      "monto_centavos": 605000,
+      "nivel_alerta": "excedido",
+      "porcentaje": 114.95
+    },
+    {
+      "anio": 2026,
+      "disponible_centavos": 60732,
+      "etiqueta_color": "#00c7be",
+      "etiqueta_id": 1,
+      "etiqueta_nombre": "Despensa",
+      "gastado_centavos": 546595,
+      "mes": 11,
+      "monto_centavos": 607327,
+      "nivel_alerta": "alerta",
+      "porcentaje": 90.0
+    },
+    {
+      "anio": 2026,
+      "disponible_centavos": 659492,
+      "etiqueta_color": "#ff2d55",
+      "etiqueta_id": 3,
+      "etiqueta_nombre": "Salud",
+      "gastado_centavos": 95508,
+      "mes": 11,
+      "monto_centavos": 755000,
+      "nivel_alerta": "normal",
+      "porcentaje": 12.65
+    }
+  ],
+  "total_gastado_centavos": 1337554,
+  "total_presupuestado_centavos": 1967327
+}

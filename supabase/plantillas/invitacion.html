@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Te invitaron a Control de Gastos</title>
+<style>
+  @media (prefers-color-scheme: dark) {
+    .fondo { background-color: #000000 !important; }
+    .tarjeta { background-color: #1c1c1e !important; }
+    .texto { color: #f5f5f7 !important; }
+    .suave { color: #a3a3a8 !important; }
+    .enlace { color: #5aa9ff !important; }
+    .separador { border-top-color: #3a3a3c !important; }
+  }
+  @media (max-width: 520px) {
+    .tarjeta-celda { padding: 28px 22px !important; }
+  }
+</style>
+</head>
+<body class="fondo" style="margin: 0; padding: 0; background-color: #f2f2f7;">
+  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">
+    Define tu contraseña para entrar por primera vez.
+  </div>
+  <table role="presentation" class="fondo" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f2f2f7;">
+    <tr>
+      <td align="center" style="padding: 40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 480px;">
+          <tr>
+            <td style="padding: 0 4px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="28" height="28" valign="middle" style="width: 28px; height: 28px; line-height: 0;"><img src="https://gastos.raulperod.com/marca-correo.png" width="28" height="28" alt="" style="display: block; width: 28px; height: 28px; border: 0;"></td>
+                  <td class="texto" style="padding-left: 10px; color: #1d1d1f; font-size: 15px; font-weight: 600;">Control de Gastos</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="tarjeta tarjeta-celda" style="background-color: #ffffff; border-radius: 16px; padding: 36px 32px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <h1 class="texto" style="margin: 0 0 12px; color: #1d1d1f; font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em;">Te invitaron a Control de Gastos</h1>
+              <p class="texto" style="margin: 0 0 8px; color: #1d1d1f; font-size: 16px; line-height: 1.5;">Ya tienes cuenta para llevar tus gastos, tarjetas y meses sin intereses en un solo lugar.</p>
+              <p class="texto" style="margin: 0 0 28px; color: #1d1d1f; font-size: 16px; line-height: 1.5;">Para entrar por primera vez, define tu contraseña. Tu usuario es <strong>{{ .Email }}</strong>.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="background-color: #0071e3; border-radius: 10px;">
+                    <a href="{{ .ConfirmationURL }}" style="display: inline-block; padding: 13px 26px; color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none; border-radius: 10px;">Definir mi contraseña</a>
+                  </td>
+                </tr>
+              </table>
+              <p class="suave" style="margin: 20px 0 0; color: #6a6a6f; font-size: 14px; line-height: 1.5;">El enlace sirve una sola vez y vence en una hora. Si vence, pide que te inviten de nuevo.</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 28px;">
+                <tr><td class="separador" style="border-top: 1px solid #e5e5ea; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+              </table>
+              <p class="suave" style="margin: 20px 0 6px; color: #6a6a6f; font-size: 13px; line-height: 1.5;">¿El botón no abre? Copia este enlace en tu navegador:</p>
+              <p style="margin: 0; font-size: 13px; line-height: 1.5; word-break: break-all;"><a class="enlace" href="{{ .ConfirmationURL }}" style="color: #0066cc; text-decoration: none;">{{ .ConfirmationURL }}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td class="suave" align="center" style="padding: 20px 16px 0; color: #6a6a6f; font-size: 12px; line-height: 1.5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              Si no esperabas esta invitación, ignora este correo: sin la contraseña nadie puede entrar.<br>
+              Este buzón no recibe respuestas.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

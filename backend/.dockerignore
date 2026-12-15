@@ -1,0 +1,8 @@
+.venv
+pruebas
+**/__pycache__
+*.pyc
+migraciones
+.pytest_cache
+alembic.ini
+requirements-pruebas.txt

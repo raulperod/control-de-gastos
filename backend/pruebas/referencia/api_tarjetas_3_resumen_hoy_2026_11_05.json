@@ -1,0 +1,157 @@
+{
+  "cortes_pendientes": [
+    {
+      "fecha_corte": "2025-03-31",
+      "fecha_limite_pago": "2025-04-20",
+      "saldo_centavos": 752931,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-04-30",
+      "fecha_limite_pago": "2025-05-20",
+      "saldo_centavos": 815345,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-05-31",
+      "fecha_limite_pago": "2025-06-20",
+      "saldo_centavos": 633809,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-06-30",
+      "fecha_limite_pago": "2025-07-20",
+      "saldo_centavos": 643114,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-07-31",
+      "fecha_limite_pago": "2025-08-20",
+      "saldo_centavos": 950569,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-08-31",
+      "fecha_limite_pago": "2025-09-20",
+      "saldo_centavos": 1019033,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-09-30",
+      "fecha_limite_pago": "2025-10-20",
+      "saldo_centavos": 399964,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-10-31",
+      "fecha_limite_pago": "2025-11-20",
+      "saldo_centavos": 585793,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-11-30",
+      "fecha_limite_pago": "2025-12-20",
+      "saldo_centavos": 904257,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2025-12-31",
+      "fecha_limite_pago": "2026-01-20",
+      "saldo_centavos": 656814,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-01-31",
+      "fecha_limite_pago": "2026-02-20",
+      "saldo_centavos": 1104356,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-02-28",
+      "fecha_limite_pago": "2026-03-20",
+      "saldo_centavos": 922814,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-03-31",
+      "fecha_limite_pago": "2026-04-20",
+      "saldo_centavos": 796997,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-04-30",
+      "fecha_limite_pago": "2026-05-20",
+      "saldo_centavos": 989574,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-05-31",
+      "fecha_limite_pago": "2026-06-20",
+      "saldo_centavos": 808038,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-06-30",
+      "fecha_limite_pago": "2026-07-20",
+      "saldo_centavos": 803847,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-07-31",
+      "fecha_limite_pago": "2026-08-20",
+      "saldo_centavos": 874798,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-08-31",
+      "fecha_limite_pago": "2026-09-20",
+      "saldo_centavos": 1193262,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-09-30",
+      "fecha_limite_pago": "2026-10-20",
+      "saldo_centavos": 560697,
+      "vencido": true
+    },
+    {
+      "fecha_corte": "2026-10-31",
+      "fecha_limite_pago": "2026-11-20",
+      "saldo_centavos": 760022,
+      "vencido": false
+    }
+  ],
+  "credito_disponible_centavos": 0,
+  "deuda_utilizada_centavos": 17447883,
+  "dias_para_corte": 25,
+  "dias_para_limite_pago": 45,
+  "fecha_corte_actual": "2026-11-30",
+  "fecha_corte_anterior": "2026-10-31",
+  "fecha_limite_pago": "2026-12-20",
+  "fecha_limite_pago_anterior": "2026-11-20",
+  "gastos_periodo_centavos": 205185,
+  "inicio_periodo": "2026-11-01",
+  "mensualidades_periodo_centavos": 133333,
+  "nivel_alerta": "alto",
+  "pago_para_no_generar_intereses_centavos": 338518,
+  "pagos_periodo_centavos": 133333,
+  "porcentaje_utilizacion": 218.1,
+  "proximo_pago_centavos": 760022,
+  "proximo_pago_dias": 15,
+  "proximo_pago_es_corte_en_curso": false,
+  "proximo_pago_fecha": "2026-11-20",
+  "saldo_anterior_vencido": true,
+  "saldo_corte_anterior_centavos": 16176034,
+  "saldo_msi_pendiente_centavos": 2266667,
+  "saldo_vencido_centavos": 15416012,
+  "tarjeta": {
+    "activa": true,
+    "alias": "Tarjeta Ficticia Treinta y Uno",
+    "banco": "Banco Ficticio",
+    "color": "#0f766e",
+    "dia_corte": 31,
+    "dia_limite_pago": 20,
+    "id": 3,
+    "limite_credito_centavos": 8000000
+  }
+}

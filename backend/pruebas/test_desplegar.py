@@ -1,0 +1,294 @@
+"""Orden y salvaguardas de la publicación por entorno. Nunca publica: usa un ``correr`` falso."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+_especificacion = importlib.util.spec_from_file_location(
+    "desplegar", RAIZ / "scripts" / "desplegar.py"
+)
+desplegar = importlib.util.module_from_spec(_especificacion)
+sys.modules["desplegar"] = desplegar
+_especificacion.loader.exec_module(desplegar)
+
+CONTRASENA = "clave-ficticia-9876"
+URL_ENSAYO = f"postgresql://postgres:{CONTRASENA}@db.ejemplo-ficticio.supabase.co:5432/postgres"
+URL_SUPABASE = "https://ejemplo-ficticio.supabase.co"
+NOMBRES = [
+    "Pruebas del backend",
+    "Pruebas del frontend",
+    "Pruebas de nube",
+    "Compilación del frontend",
+    "Encabezados de seguridad",
+    "Migraciones de la base",
+    "Despliegue del Worker",
+]
+
+
+@pytest.fixture(params=["ensayo", "produccion"])
+def entorno(request):
+    return request.param
+
+
+@pytest.fixture
+def variable(entorno):
+    return desplegar.ENTORNOS[entorno].variable_migraciones
+
+
+def _preparar(tmp_path, monkeypatch, nombre):
+    (tmp_path / "frontend").mkdir()
+    (tmp_path / "frontend" / f".env.{nombre}.local").write_text(
+        f"# comentario\n\nVITE_SUPABASE_URL={URL_SUPABASE}\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(desplegar.ENTORNOS[nombre].variable_migraciones, URL_ENSAYO)
+    return tmp_path
+
+
+@pytest.fixture
+def raiz(tmp_path, monkeypatch, entorno):
+    return _preparar(tmp_path, monkeypatch, entorno)
+
+
+def _correr_que_falla_en(indice: int, llamados: list):
+    def correr(comando, **_):
+        llamados.append(comando)
+        return SimpleNamespace(returncode=1 if len(llamados) == indice else 0)
+
+    return correr
+
+
+def test_el_orden_de_los_pasos_es_fijo(raiz, entorno):
+    assert [p.nombre for p in desplegar.pasos(raiz, entorno)] == NOMBRES
+
+
+def test_npm_y_npx_se_invocan_con_el_nombre_de_windows(raiz, entorno):
+    lista = desplegar.pasos(raiz, entorno)
+    assert lista[1].comando[0] in ("npm", "npm.cmd")
+    assert lista[6].comando[0] in ("npx", "npx.cmd")
+    assert lista[3].comando[-2:] == ["--mode", entorno]
+
+
+def test_encabezados_reciben_la_url_del_archivo(raiz, entorno):
+    assert desplegar.pasos(raiz, entorno)[4].entorno_extra == {"VITE_SUPABASE_URL": URL_SUPABASE}
+
+
+def test_un_fallo_detiene_los_pasos_siguientes(raiz, entorno, capsys):
+    llamados: list = []
+    codigo = desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(3, llamados))
+    assert codigo != 0
+    assert len(llamados) == 3
+    assert "Pruebas de nube" in capsys.readouterr().out
+
+
+def test_todo_en_verde_devuelve_cero(raiz, entorno):
+    llamados: list = []
+    assert desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(0, llamados)) == 0
+    assert len(llamados) == 7
+
+
+def test_sin_la_variable_de_migraciones_se_niega(raiz, entorno, variable, monkeypatch):
+    monkeypatch.delenv(variable)
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, entorno)
+
+
+@pytest.mark.parametrize("anfitrion", ["127.0.0.1", "localhost", "host.docker.internal"])
+def test_una_base_local_se_rechaza(raiz, entorno, variable, monkeypatch, anfitrion):
+    monkeypatch.setenv(
+        variable, f"postgresql://postgres:x@{anfitrion}:55322/postgres"
+    )
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, entorno)
+
+
+def test_sin_archivo_de_ensayo_se_niega(raiz, entorno):
+    (raiz / "frontend" / f".env.{entorno}.local").unlink()
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, entorno)
+
+
+def test_archivo_sin_la_url_se_niega(raiz, entorno):
+    (raiz / "frontend" / f".env.{entorno}.local").write_text("OTRA=1\n", encoding="utf-8")
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, entorno)
+
+
+def test_main_no_corre_nada_si_se_niega(entorno, variable, monkeypatch, capsys):
+    monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(desplegar.subprocess, "run", lambda *a, **k: pytest.fail("corrió algo"))
+    monkeypatch.setattr(desplegar, "salida_de_git", lambda *a: "" if a[1] == "status" else "nube")
+    assert desplegar.main(["--entorno", entorno]) == 1
+    assert variable in capsys.readouterr().err
+
+
+def test_sin_entorno_es_error(monkeypatch):
+    monkeypatch.setattr(desplegar.subprocess, "run", lambda *a, **k: pytest.fail("corrió algo"))
+    with pytest.raises(SystemExit) as salida:
+        desplegar.main([])
+    assert salida.value.code != 0
+
+
+def test_un_entorno_desconocido_es_error():
+    with pytest.raises(SystemExit) as salida:
+        desplegar.main(["--entorno", "pruebas"])
+    assert salida.value.code != 0
+
+
+def _git_falso(estado: str, rama: str):
+    return lambda *argumentos: estado if argumentos[1] == "status" else rama
+
+
+def _main_sin_correr(monkeypatch, entorno, estado, rama):
+    monkeypatch.setattr(desplegar, "salida_de_git", _git_falso(estado, rama))
+    monkeypatch.setattr(desplegar.subprocess, "run", lambda *a, **k: pytest.fail("corrió algo"))
+    return desplegar.main(["--entorno", entorno])
+
+
+def test_produccion_se_niega_con_cambios_sin_commit(monkeypatch, capsys):
+    assert _main_sin_correr(monkeypatch, "produccion", " M backend/app/x.py", "nube") == 1
+    assert "sin commit" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("rama", ["otra-rama", "", "HEAD"])
+def test_produccion_se_niega_fuera_de_nube_o_master(monkeypatch, capsys, rama):
+    assert _main_sin_correr(monkeypatch, "produccion", "", rama) == 1
+    assert "rama" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("rama", ["nube", "master"])
+def test_produccion_con_arbol_limpio_y_rama_valida_corre(tmp_path, monkeypatch, rama):
+    llamados: list = []
+    monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "produccion"))
+    monkeypatch.setattr(desplegar, "salida_de_git", _git_falso("", rama))
+    monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
+    assert desplegar.main(["--entorno", "produccion"]) == 0
+    assert len(llamados) == 7
+
+
+def test_ensayo_no_pide_candados_de_git(tmp_path, monkeypatch):
+    monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "ensayo"))
+    monkeypatch.setattr(desplegar, "salida_de_git", lambda *a: pytest.fail("consultó git"))
+    monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, []))
+    assert desplegar.main(["--entorno", "ensayo"]) == 0
+
+
+def test_produccion_usa_su_archivo_de_wrangler_y_su_env():
+    produccion = desplegar.ENTORNOS["produccion"]
+    assert produccion.wrangler == "wrangler.produccion.jsonc"
+    assert produccion.variable_migraciones == "FINANZAS_URL_MIGRACIONES_PRODUCCION"
+    assert produccion.modo == "produccion"
+    assert produccion.archivo_env == ".env.produccion.local"
+    ensayo = desplegar.ENTORNOS["ensayo"]
+    assert (ensayo.wrangler, ensayo.variable_migraciones) == ("wrangler.jsonc", "FINANZAS_URL_MIGRACIONES_ENSAYO")
+
+
+def test_el_despliegue_usa_el_wrangler_del_entorno(raiz, entorno):
+    comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
+    assert comando[comando.index("-c") + 1] == desplegar.ENTORNOS[entorno].wrangler
+
+
+def test_una_variable_de_migraciones_ajena_no_sirve(raiz, entorno, monkeypatch):
+    ajena = "FINANZAS_URL_MIGRACIONES_ENSAYO" if entorno == "produccion" else "FINANZAS_URL_MIGRACIONES_PRODUCCION"
+    monkeypatch.delenv(desplegar.ENTORNOS[entorno].variable_migraciones)
+    monkeypatch.setenv(ajena, URL_ENSAYO)
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, entorno)
+
+
+def test_la_salida_nunca_contiene_la_contrasena(raiz, entorno, capsys):
+    desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(6, []))
+    salida = capsys.readouterr()
+    assert CONTRASENA not in salida.out + salida.err
+
+
+def test_solo_alembic_recibe_la_url_de_ensayo(raiz, entorno):
+    lista = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}
+    assert URL_ENSAYO not in lista["Pruebas del backend"].entorno_extra.values()
+    assert lista["Migraciones de la base"].entorno_extra["FINANZAS_URL_MIGRACIONES"] == URL_ENSAYO
+    otros = [p for n, p in lista.items() if n != "Migraciones de la base"]
+    assert all(URL_ENSAYO not in p.entorno_extra.values() for p in otros)
+    local = lista["Pruebas del backend"].entorno_extra
+    assert all("127.0.0.1" in valor for valor in local.values())
+
+
+def _entornos_por_paso(raiz, entorno) -> dict[str, dict[str, str]]:
+    capturados: dict[str, dict[str, str]] = {}
+    lista = desplegar.pasos(raiz, entorno)
+    nombres = iter(p.nombre for p in lista)
+
+    def correr(comando, *, env, **_):
+        capturados[next(nombres)] = env
+        return SimpleNamespace(returncode=0)
+
+    desplegar.ejecutar(lista, correr=correr)
+    return capturados
+
+
+def test_la_url_de_ensayo_solo_llega_al_entorno_de_alembic(raiz, entorno, variable):
+    entornos = _entornos_por_paso(raiz, entorno)
+    assert entornos["Migraciones de la base"]["FINANZAS_URL_MIGRACIONES"] == URL_ENSAYO
+    for nombre, entorno in entornos.items():
+        assert variable not in entorno, nombre
+        if nombre != "Migraciones de la base":
+            assert URL_ENSAYO not in entorno.values(), nombre
+
+
+def test_las_variables_vite_del_shell_no_llegan_a_los_pasos(raiz, entorno, monkeypatch):
+    monkeypatch.setenv("VITE_SUPABASE_URL", "https://otro-proyecto.ejemplo")
+    monkeypatch.setenv("VITE_SUPABASE_PUBLISHABLE_KEY", "llave-del-shell")
+    entornos = _entornos_por_paso(raiz, entorno)
+    assert "VITE_SUPABASE_URL" not in entornos["Compilación del frontend"]
+    assert "VITE_SUPABASE_PUBLISHABLE_KEY" not in entornos["Compilación del frontend"]
+    assert entornos["Encabezados de seguridad"]["VITE_SUPABASE_URL"] == URL_SUPABASE
+
+
+def test_el_despliegue_pasa_la_url_de_supabase_del_archivo(raiz, entorno):
+    comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
+    assert "--var" in comando
+    assert comando[comando.index("--var") + 1] == f"FINANZAS_SUPABASE_URL:{URL_SUPABASE}"
+
+
+def test_la_url_de_supabase_se_normaliza_sin_diagonal_final(raiz, entorno):
+    (raiz / "frontend" / f".env.{entorno}.local").write_text(
+        f"VITE_SUPABASE_URL={URL_SUPABASE}//\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n", encoding="utf-8"
+    )
+    comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
+    assert comando[comando.index("--var") + 1] == f"FINANZAS_SUPABASE_URL:{URL_SUPABASE}"
+
+
+def test_las_conexiones_del_shell_no_llegan_a_pasos_que_no_las_piden(raiz, entorno, monkeypatch):
+    monkeypatch.setenv("FINANZAS_URL_MIGRACIONES", "postgresql://shell:x@db.otro.ejemplo/postgres")
+    monkeypatch.setenv("FINANZAS_URL_BASE_DATOS", "postgresql://shell:y@db.otro.ejemplo/postgres")
+    entornos = _entornos_por_paso(raiz, entorno)
+    for nombre in ("Pruebas del frontend", "Pruebas de nube", "Compilación del frontend",
+                   "Encabezados de seguridad", "Despliegue del Worker"):
+        assert "FINANZAS_URL_MIGRACIONES" not in entornos[nombre], nombre
+        assert "FINANZAS_URL_BASE_DATOS" not in entornos[nombre], nombre
+    local = desplegar.ENTORNO_PRUEBAS_LOCAL
+    assert entornos["Pruebas del backend"]["FINANZAS_URL_BASE_DATOS"] == local["FINANZAS_URL_BASE_DATOS"]
+    assert entornos["Pruebas del backend"]["FINANZAS_URL_MIGRACIONES"] == local["FINANZAS_URL_MIGRACIONES"]
+    assert entornos["Migraciones de la base"]["FINANZAS_URL_MIGRACIONES"] == URL_ENSAYO
+    assert "FINANZAS_URL_BASE_DATOS" not in entornos["Migraciones de la base"]
+
+
+@pytest.mark.parametrize("faltante", ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"])
+@pytest.mark.parametrize("forma", ["ausente", "vacia"])
+def test_el_archivo_debe_traer_las_dos_llaves_de_vite(raiz, entorno, faltante, forma):
+    otra = {"VITE_SUPABASE_URL": URL_SUPABASE, "VITE_SUPABASE_PUBLISHABLE_KEY": "llave-ficticia"}
+    del otra[faltante]
+    lineas = [f"{clave}={valor}" for clave, valor in otra.items()]
+    if forma == "vacia":
+        lineas.append(f"{faltante}=")
+    (raiz / "frontend" / f".env.{entorno}.local").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    with pytest.raises(desplegar.ErrorDelScript) as error:
+        desplegar.pasos(raiz, entorno)
+    assert faltante in str(error.value)
+    assert "llave-ficticia" not in str(error.value)
+    assert URL_SUPABASE not in str(error.value)

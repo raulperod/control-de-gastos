@@ -106,12 +106,13 @@ async function leerSolicitud(env: Env, id: string): Promise<SolicitudGuardada | 
   return guardada;
 }
 
-/** `GET /interno/solicitud?id=` → `{id, cliente, permisos, vence_en}`; inexistente o vencida → 404. */
+/** `GET /interno/solicitud?id=` → `{id, client_id, cliente, permisos, vence_en}`; inexistente o vencida → 404. */
 async function solicitud(env: Env, id: string | null): Promise<Response> {
   const guardada = id === null ? null : await leerSolicitud(env, id);
   if (!guardada || id === null) return noEncontrado();
   return json({
     id,
+    client_id: guardada.authRequest.clientId,
     cliente: guardada.cliente,
     permisos: permisosPedidos(guardada.authRequest.scope),
     vence_en: guardada.vence_en,

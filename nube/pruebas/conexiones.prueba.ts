@@ -85,6 +85,8 @@ describe("actividad y subrutas desconocidas", () => {
 describe("solicitud pendiente", () => {
   const solicitud = {
     id: "abc_DEF-123",
+    // Contrato con /interno/solicitud de gastos-mcp: la pantalla muestra el client_id como dato secundario.
+    client_id: "cliente-registrado-ficticio",
     cliente: { nombre: "Cliente Ejemplo", redirect_uri: "https://cliente.ejemplo/retorno" },
     permisos: ["gastos:leer", "gastos:escribir"],
     vence_en: "2026-12-15T21:00:00.000Z",

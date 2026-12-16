@@ -300,6 +300,7 @@ describe("/interno/*", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({
       id: solicitud,
+      client_id: cliente,
       cliente: { nombre: "App de prueba", redirect_uri: REDIRECCION },
       permisos: ["gastos:leer", "gastos:escribir"],
       vence_en: "2026-12-15T18:10:00Z",

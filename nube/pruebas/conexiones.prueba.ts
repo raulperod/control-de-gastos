@@ -349,6 +349,30 @@ describe("conexiones del usuario", () => {
     expect(await r?.json()).toEqual({ detail: "La conexión no existe." });
   });
 
+  it.each([
+    ["el MCP lanza", () => {
+      throw new Error("sin red");
+    }],
+    ["el MCP responde 500", () => new Response("boom", { status: 500 })],
+    ["el MCP responde 502", () => json({ detail: "x" }, 502)],
+    ["el MCP responde una redirección", () => new Response("algo", { status: 302 })],
+  ])("revocar cuando %s: 503, nunca 204", async (_caso, falla) => {
+    responder = falla as () => Response;
+    const r = await atenderConexiones(enviar("DELETE", "/api/conexiones/g1"), entornoCon(), sinTotp, AHORA_MS);
+    expect(r?.status).toBe(503);
+    expect(await r?.json()).toEqual({ detail: SIN_SERVICIO });
+  });
+
+  it("revocar sin binding: 503", async () => {
+    const r = await atenderConexiones(
+      enviar("DELETE", "/api/conexiones/g1"),
+      entornoCon({ sinMcp: true }),
+      sinTotp,
+      AHORA_MS,
+    );
+    expect(r?.status).toBe(503);
+  });
+
   it("grant con caracteres inválidos: 400 sin llamar al MCP", async () => {
     const r = await atenderConexiones(enviar("DELETE", "/api/conexiones/a.b"), entornoCon(), sinTotp, AHORA_MS);
     expect(r?.status).toBe(400);

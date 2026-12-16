@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import time
+
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import HTTPException
 from starlette.requests import Request
 
@@ -52,6 +56,8 @@ def test_leer_sin_permiso(cliente_mcp):
         ("GET", "/api/exportar/mis-datos"),
         ("GET", "/api/exportar/movimientos"),
         ("GET", "/api/respaldo"),
+        ("POST", "/api/ahorro"),
+        ("POST", "/api/respaldo/registrar"),
     ],
 )
 def test_ruta_fuera_de_la_lista(cliente_mcp, metodo, ruta):
@@ -82,6 +88,7 @@ def test_los_dos_encabezados_a_la_vez(cliente_mcp):
     cliente = cliente_mcp(TODOS)
     respuesta = cliente.get("/api/gastos", headers={"Authorization": "Bearer cualquiera"})
     assert respuesta.status_code == 401
+    assert respuesta.json()["detail"] == "La conexión ya no es válida."
 
 
 def _peticion(encabezados: dict[str, str]) -> Request:
@@ -105,9 +112,23 @@ def test_usuario_actual_rechaza_los_dos_encabezados(cliente_mcp):
     assert error.value.status_code == 401
 
 
+def test_usuario_actual_con_solo_el_encabezado_mcp(cliente_mcp):
+    cliente_mcp(TODOS)  # fija la llave pública
+    ruta = type("RutaFalsa", (), {"path": "/api/gastos"})()
+    peticion = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/gastos",
+            "route": ruta,
+            "headers": [(b"x-gastos-mcp", firmar_token_mcp(TODOS, UUID_A).encode())],
+        }
+    )
+    assert usuario_actual(peticion, llaves=None) == UUID_A
+
+
 @pytest.mark.parametrize("token", ["no-es-un-jwt", "a.b.c", ""])
 def test_token_mcp_invalido(cliente_mcp, token):
-    cliente_mcp(TODOS)
     cliente = cliente_mcp(TODOS)
     cliente.headers[ENCABEZADO_MCP] = token
     respuesta = cliente.get("/api/gastos")
@@ -116,11 +137,8 @@ def test_token_mcp_invalido(cliente_mcp, token):
 
 
 def test_token_de_otro_firmante(cliente_mcp):
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    import jwt
-
     cliente = cliente_mcp(TODOS)
-    ahora = 2_000_000_000
+    ahora = int(time.time())
     ajeno = jwt.encode(
         {"iss": "gastos-mcp", "aud": "gastos-api", "sub": str(UUID_A), "permisos": ["gastos:leer"],
          "grant": "g", "cliente": "c", "herramienta": "h", "iat": ahora, "exp": ahora + 60},

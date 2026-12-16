@@ -13,7 +13,13 @@ from sqlalchemy.orm import Session
 from .. import config
 from ..base_datos import sesion_de
 from ..identidad_mcp import TokenMcpInvalido, verificar_token_mcp
-from ..permisos_mcp import RUTAS_MCP, permiso_para
+from ..permisos_mcp import (
+    PERMISO_BORRAR,
+    PERMISO_ESCRIBIR,
+    PERMISO_LEER,
+    RUTAS_MCP,
+    permiso_para,
+)
 from ..sesion import (
     LLAVES_DEL_PROCESO,
     FaltaSegundoPaso,
@@ -33,7 +39,7 @@ ENCABEZADO_MCP = "X-Gastos-Mcp"
 MENSAJE_CONEXION_INVALIDA = "La conexión ya no es válida."
 MENSAJE_DOS_ENCABEZADOS = MENSAJE_CONEXION_INVALIDA
 MENSAJE_RUTA_NO_DISPONIBLE = "Esta acción no está disponible para apps conectadas."
-_VERBO_DEL_PERMISO = {"gastos:leer": "leer", "gastos:escribir": "escribir", "gastos:borrar": "borrar"}
+_VERBO_DEL_PERMISO = {PERMISO_LEER: "leer", PERMISO_ESCRIBIR: "escribir", PERMISO_BORRAR: "borrar"}
 
 
 def llaves_de_sesion() -> ProveedorLlaves:

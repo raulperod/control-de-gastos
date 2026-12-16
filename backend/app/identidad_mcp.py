@@ -66,11 +66,11 @@ def verificar_token_mcp(token: str, *, llave_publica: str) -> IdentidadMcp:
         raise TokenMcpInvalido from None
 
     # Un token con vigencia larga no lo firmó este MCP, aunque la firma sea válida.
-    vigencia = datos["exp"] - datos["iat"]
+    exp, iat = datos["exp"], datos["iat"]
     if (
-        isinstance(datos["exp"], bool)
-        or isinstance(datos["iat"], bool)
-        or vigencia > VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS
+        type(exp) is not int
+        or type(iat) is not int
+        or not 0 < exp - iat <= VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS
     ):
         raise TokenMcpInvalido
 

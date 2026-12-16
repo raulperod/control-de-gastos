@@ -74,7 +74,8 @@ def test_permisos_conocidos():
 
 
 def test_margen_de_reloj():
-    token = firmar(exp=int(time.time()) - 9)
+    ahora = int(time.time())
+    token = firmar(iat=ahora - 60, exp=ahora - 9)
     assert verificar_token_mcp(token, llave_publica=LLAVE_PUBLICA).usuario == UUID_A
 
 
@@ -111,6 +112,16 @@ CASOS = {
     "sin herramienta": (lambda: firmar(quitar=("herramienta",)), LLAVE_PUBLICA),
     "herramienta vacia": (lambda: firmar(herramienta=""), LLAVE_PUBLICA),
     "herramienta no es texto": (lambda: firmar(herramienta=["x"]), LLAVE_PUBLICA),
+    "vigencia cero": (
+        lambda: firmar(iat=int(time.time()), exp=int(time.time())), LLAVE_PUBLICA
+    ),
+    "vigencia negativa": (
+        lambda: firmar(iat=int(time.time()) + 5, exp=int(time.time()) + 1), LLAVE_PUBLICA
+    ),
+    "exp decimal": (lambda: firmar(exp=time.time() + 60.5), LLAVE_PUBLICA),
+    "iat decimal": (lambda: firmar(iat=time.time()), LLAVE_PUBLICA),
+    "iat texto": (lambda: firmar(iat=str(int(time.time()))), LLAVE_PUBLICA),
+    "exp booleano": (lambda: firmar(exp=True), LLAVE_PUBLICA),
     "sin exp": (lambda: firmar(quitar=("exp",)), LLAVE_PUBLICA),
     "sin iat": (lambda: firmar(quitar=("iat",)), LLAVE_PUBLICA),
     "no es un JWT": (lambda: "esto-no-es-un-jwt", LLAVE_PUBLICA),

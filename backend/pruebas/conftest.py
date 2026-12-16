@@ -39,7 +39,7 @@ from sqlalchemy.engine import Connection, Engine, make_url  # noqa: E402
 from app import config as configuracion  # noqa: E402
 from app.base_datos import sesion_de  # noqa: E402
 from app.main import aplicacion  # noqa: E402
-from app.rutas.dependencias import MENSAJE_DOS_ENCABEZADOS, usuario_actual, usuario_mcp  # noqa: E402
+from app.rutas.dependencias import usuario_actual, usuario_mcp  # noqa: E402
 
 UUID_A = UUID("00000000-0000-4000-8000-00000000000a")
 UUID_B = UUID("00000000-0000-4000-8000-00000000000b")
@@ -224,8 +224,6 @@ def _usuario_del_encabezado(peticion: Request) -> UUID:
     por el encabezado de prueba convivan en la misma prueba.
     """
     if ENCABEZADO_MCP in peticion.headers:
-        if "Authorization" in peticion.headers:
-            raise HTTPException(status_code=401, detail=MENSAJE_DOS_ENCABEZADOS)
         return usuario_mcp(peticion)
     try:
         return UUID(peticion.headers.get(ENCABEZADO_USUARIO))

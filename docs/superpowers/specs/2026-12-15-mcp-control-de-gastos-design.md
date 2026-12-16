@@ -216,7 +216,8 @@ compra MSI, crédito, cuenta (`GET /api/cuentas/{id}/eliminacion` antes, para de
 meta, aportación, plantilla de gasto o de ingreso, pago a tarjeta, movimiento de cuenta, movimiento
 de ahorro, transferencia y último abono de un crédito. Antes de borrar, la herramienta lee el
 registro y su respuesta dice qué se borró («Se borró el gasto «Supermercado Ejemplo» del
-14/08/2026 por $350.00»).
+14/08/2026 por $350.00»). Si la lectura falla, o el registro no aparece en la lista que lo contiene
+(plantillas, aportaciones, movimientos de ahorro), no borra y lo dice.
 
 ### Reglas comunes
 
@@ -289,7 +290,7 @@ y la restauración de la app.
 | 400/422 de la API | Error de herramienta con el mensaje en español de la API |
 | 403 por permiso o ruta | «Esta conexión no tiene permiso para borrar», etc. |
 | 404 | «No encontré ese gasto», etc. |
-| Contenedor arrancando | Una lectura reintenta todo 503 hasta 20 s; una escritura o un borrado solo el 503 con `X-Gastos-Sin-Entrega: 1` (el Worker lo pone cuando la petición seguro no llegó al backend). Al final, «La app está despertando; intenta de nuevo» |
+| Contenedor arrancando | Una lectura reintenta todo 503 hasta 20 s en total, contando las esperas y lo que tardan las llamadas; una escritura o un borrado solo el 503 con `X-Gastos-Sin-Entrega: 1` (el Worker lo pone cuando la petición seguro no llegó al backend). Al final, «La app está despertando; intenta de nuevo» |
 | 503 sin esa marca, 5xx o red caída en una escritura | «No se pudo confirmar si se guardó. Revisa antes de repetirlo.», sin repetir |
 | Lote JSON-RPC (arreglo) | HTTP 400 con error `-32600`, sin ejecutar nada: un 429 a mitad ocultaría escrituras hechas |
 | Grant revocado o vencido | El proveedor responde 401; el cliente pide reconectar |

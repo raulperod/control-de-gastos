@@ -230,7 +230,8 @@ registro y su respuesta dice qué se borró («Se borró el gasto «Supermercado
   Las respuestas muestran `dd/mm/aaaa`.
 - **Nombres en vez de ids**: tarjeta, cuenta, crédito, meta, plantilla y etiqueta se aceptan por
   `id` o por nombre (sin distinguir mayúsculas ni acentos). Con más de una coincidencia, o ninguna,
-  la herramienta responde con las opciones y no escribe nada.
+  la herramienta responde con las opciones y no escribe nada. La captura busca solo entre los
+  activos; editar, reactivar y eliminar buscan también entre los inactivos (y las metas archivadas).
 - **Respuestas**: texto compacto en español y, cuando el cliente lo admite, `structuredContent` con
   los mismos datos. Las listas largas se paginan.
 - **Validación**: cada herramienta valida su entrada con un esquema antes de llamar a la API; los

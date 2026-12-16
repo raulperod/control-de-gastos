@@ -9,6 +9,7 @@ import { ErrorDeHerramienta } from "../errores";
 import { aCentavos, saldoACentavos } from "../moneda";
 import {
   ANOTACIONES_ESCRITURA,
+  INACTIVOS,
   consulta,
   cuentaAnulable,
   definidos,
@@ -74,7 +75,7 @@ const guardarTarjeta = definir({
       return { texto: lineaTarjeta(creada), datos: creada };
     }
     exigirAlgunCambio({ ...resto, limite_credito, cuenta_pago });
-    const id = await ctx.resolver("tarjeta", tarjeta);
+    const id = await ctx.resolver("tarjeta", tarjeta, INACTIVOS);
     const cuerpo = {
       ...definidos({ ...resto, limite_credito_centavos }),
       ...(await referenciaDelCuerpo(ctx, "cuenta", cuenta_pago, "cuenta_pago_id")),
@@ -143,7 +144,7 @@ const guardarCredito = definir({
         `Un crédito dado de alta solo cambia ${EDITABLES_CREDITO.join(", ")}: su calendario ya está comprometido. No se puede cambiar`,
       );
       exigirAlgunCambio({ descripcion: args.descripcion, institucion: args.institucion, etiqueta, cuenta_pago });
-      const id = await ctx.resolver("credito", credito);
+      const id = await ctx.resolver("credito", credito, INACTIVOS);
       const cuerpo = {
         ...definidos({ descripcion: args.descripcion, institucion: args.institucion }),
         ...(await referenciaDelCuerpo(ctx, "etiqueta", etiqueta, "etiqueta_id")),
@@ -216,7 +217,7 @@ const guardarCuenta = definir({
     }
     rechazarCampos(args, ["tipo"], "El tipo de una cuenta no se cambia (cambiaría qué saldo admite); no mandes");
     exigirAlgunCambio({ ...resto, saldo_inicial });
-    const id = await ctx.resolver("cuenta", cuenta);
+    const id = await ctx.resolver("cuenta", cuenta, INACTIVOS);
     const actual = (await leer(ctx, `/api/cuentas${consulta([["incluir_inactivas", true]])}`)) as Objeto[];
     const tipo = (Array.isArray(actual) ? actual : []).find((c) => c.id === id)?.tipo;
     if (typeof tipo !== "string") throw new ErrorDeHerramienta(`No encontré la cuenta con id ${id}.`);
@@ -245,7 +246,7 @@ const guardarEtiqueta = definir({
   tipo: "escritura",
   descripcion:
     "Da de alta o corrige una etiqueta. Sin etiqueta: alta con nombre y color (#rrggbb) opcional. Con " +
-    "etiqueta (id o nombre): cambia nombre, color o activa (false la desactiva; para reactivarla usa su id).",
+    "etiqueta (id o nombre, también si está desactivada): cambia nombre, color o activa (false la desactiva, true la reactiva).",
   esquema: z.strictObject({
     etiqueta: idONombre.optional().describe("Etiqueta a corregir, por id o nombre; sin ella, alta"),
     nombre: nombreCorto.optional(),
@@ -262,7 +263,7 @@ const guardarEtiqueta = definir({
       guardada = objeto((await ctx.pedir("POST", "/api/etiquetas", definidos(resto))).datos);
     } else {
       exigirAlgunCambio(resto);
-      const id = await ctx.resolver("etiqueta", etiqueta);
+      const id = await ctx.resolver("etiqueta", etiqueta, INACTIVOS);
       guardada = objeto((await ctx.pedir("PUT", `/api/etiquetas/${id}`, definidos(resto))).datos);
     }
     const texto = `Guardé la etiqueta «${guardada.nombre}» (${guardada.color})${guardada.activa === false ? "; desactivada" : ""}. id ${guardada.id}.`;

@@ -11,9 +11,9 @@ async function conListas(listas: Record<string, unknown>) {
   const pedidas: string[] = [];
   (env as Env).APP = {
     fetch: async (url: string) => {
-      const ruta = new URL(url).pathname;
-      pedidas.push(ruta);
-      return new Response(JSON.stringify(listas[ruta] ?? []), { status: 200 });
+      const { pathname, search } = new URL(url);
+      pedidas.push(`${pathname}${search}`);
+      return new Response(JSON.stringify(listas[`${pathname}${search}`] ?? listas[pathname] ?? []), { status: 200 });
     },
   } as unknown as Fetcher;
   return { env, pedidas };
@@ -81,6 +81,60 @@ describe("resolver", () => {
   it("si solo hay inactivas, no encuentra", async () => {
     const { env } = await conListas({ "/api/etiquetas": [{ id: 1, nombre: "Vieja", activa: false }] });
     await expect(resolver(env, props, "g", "h", "etiqueta", "vieja")).rejects.toThrow(ErrorDeHerramienta);
+  });
+
+  describe("con incluirInactivos (editar, reactivar o eliminar)", () => {
+    const conInactivos = { incluirInactivos: true };
+
+    it.each([
+      ["tarjeta", "/api/tarjetas?incluir_inactivas=true"],
+      ["cuenta", "/api/cuentas?incluir_inactivas=true"],
+      ["etiqueta", "/api/etiquetas?incluir_inactivas=true"],
+      ["plantilla_gasto", "/api/gastos-recurrentes?incluir_inactivas=true"],
+      ["plantilla_ingreso", "/api/ingresos-recurrentes?incluir_inactivas=true"],
+      ["meta", "/api/metas?incluir_archivadas=true"],
+      ["credito", "/api/creditos"],
+      ["compra_msi", "/api/msi"],
+    ] as const)("%s pide %s", async (tipo, ruta) => {
+      const { env, pedidas } = await conListas({});
+      await resolver(env, props, "g", "h", tipo, "x", conInactivos).catch(() => undefined);
+      expect(pedidas).toEqual([ruta]);
+    });
+
+    it("encuentra una inactiva por nombre", async () => {
+      const { env } = await conListas({
+        "/api/etiquetas?incluir_inactivas=true": [{ id: 1, nombre: "Vieja", activa: false }],
+      });
+      expect(await resolver(env, props, "g", "h", "etiqueta", "vieja", conInactivos)).toBe(1);
+    });
+
+    it("encuentra una meta archivada por nombre", async () => {
+      const { env } = await conListas({
+        "/api/metas?incluir_archivadas=true": [{ id: 9, nombre: "Viaje Ejemplo", estado: "archivada" }],
+      });
+      expect(await resolver(env, props, "g", "h", "meta", "viaje ejemplo", conInactivos)).toBe(9);
+    });
+
+    it("una activa y una inactiva homónimas: pide aclarar y marca la inactiva", async () => {
+      const { env } = await conListas({
+        "/api/tarjetas?incluir_inactivas=true": [
+          { id: 4, alias: "Banco Ficticio", activa: true },
+          { id: 5, alias: "Banco Ficticio", activa: false },
+        ],
+      });
+      const e = await resolver(env, props, "g", "h", "tarjeta", "banco ficticio", conInactivos).catch((x) => x);
+      expect(e).toBeInstanceOf(ErrorDeHerramienta);
+      expect(e.message).toContain("«Banco Ficticio» (id 4)");
+      expect(e.message).toContain("«Banco Ficticio» (id 5, inactiva)");
+    });
+
+    it("sin la opción, la captura sigue solo con activas y no pide inactivas", async () => {
+      const { env, pedidas } = await conListas({
+        "/api/tarjetas": [{ id: 4, alias: "Banco Ficticio", activa: true }, { id: 5, alias: "Banco Ficticio", activa: false }],
+      });
+      expect(await resolver(env, props, "g", "h", "tarjeta", "banco ficticio")).toBe(4);
+      expect(pedidas).toEqual(["/api/tarjetas"]);
+    });
   });
 
   it("lista vacía: lo dice", async () => {

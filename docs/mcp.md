@@ -76,7 +76,9 @@ Cómo entiende lo que le dices:
 - **Fechas:** `AAAA-MM-DD`; sin fecha, la de hoy en `America/Mexico_City`.
 - **Nombres:** tarjetas, cuentas, créditos, metas, plantillas y etiquetas se aceptan por id o por
   nombre, sin importar mayúsculas ni acentos. Si hay más de una coincidencia, la IA recibe las
-  opciones y no escribe nada.
+  opciones y no escribe nada. Al capturar solo cuentan los activos; al corregir, reactivar o borrar
+  (`guardar_*`, `eliminar`) también los desactivados y las metas archivadas, y si uno activo y uno
+  inactivo se llaman igual, la IA recibe los dos para elegir.
 - Nada de lo que no está en estas listas se puede hacer por MCP: el respaldo, la restauración, la
   exportación y la gestión de conexiones solo se hacen desde la app.
 

@@ -2,7 +2,7 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import type { z } from "zod";
 import type { RespuestaApp } from "./app";
-import type { TipoDeNombre } from "./nombres";
+import type { OpcionesDeResolucion, TipoDeNombre } from "./nombres";
 
 /** Lo que el proveedor OAuth guarda en cada grant y entrega a `/mcp` en `ctx.props`. */
 export type PropsMcp = {
@@ -59,7 +59,7 @@ export interface ContextoHerramienta {
   /** `pedirApp` (ver `app.ts`). */
   pedir(metodo: string, ruta: string, cuerpo?: unknown): Promise<RespuestaApp>;
   /** `resolver` (ver `nombres.ts`): id de una tarjeta, cuenta, etc. dada por id o por nombre. */
-  resolver(tipo: TipoDeNombre, valor: number | string): Promise<number>;
+  resolver(tipo: TipoDeNombre, valor: number | string, opciones?: OpcionesDeResolucion): Promise<number>;
 }
 
 /** Una herramienta MCP: su esquema de entrada y lo que hace con la app. */

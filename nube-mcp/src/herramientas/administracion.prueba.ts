@@ -554,3 +554,40 @@ describe("permiso gastos:escribir", () => {
     }
   });
 });
+
+describe("editar o reactivar por nombre un registro inactivo (M1)", () => {
+  const INACTIVOS: Rutas = {
+    "GET /api/tarjetas": json([{ id: 6, alias: "Tarjeta Vieja", activa: false }]),
+    "GET /api/etiquetas": json([{ id: 6, nombre: "Etiqueta Vieja", activa: false }]),
+    "GET /api/cuentas": json([{ id: 6, nombre: "Cuenta Vieja", tipo: "debito", activa: false }]),
+    "GET /api/gastos-recurrentes": json([{ id: 6, descripcion: "Gimnasio Ejemplo", activa: false }]),
+    "GET /api/metas": json([{ id: 6, nombre: "Meta Vieja", estado: "archivada" }]),
+  };
+
+  it.each([
+    ["guardar_tarjeta", { tarjeta: "tarjeta vieja", activa: true }, "PUT /api/tarjetas/6", "GET /api/tarjetas?incluir_inactivas=true"],
+    ["guardar_etiqueta", { etiqueta: "etiqueta vieja", activa: true }, "PUT /api/etiquetas/6", "GET /api/etiquetas?incluir_inactivas=true"],
+    ["guardar_cuenta", { cuenta: "cuenta vieja", activa: true }, "PUT /api/cuentas/6", "GET /api/cuentas?incluir_inactivas=true"],
+    [
+      "guardar_recurrente",
+      { tipo: "gasto", plantilla: "gimnasio ejemplo", activa: true },
+      "PUT /api/gastos-recurrentes/6",
+      "GET /api/gastos-recurrentes?incluir_inactivas=true",
+    ],
+    ["guardar_meta", { meta: "meta vieja", estado: "activa" }, "PUT /api/metas/6", "GET /api/metas?incluir_archivadas=true"],
+  ] as const)("%s lo encuentra y escribe", async (nombre, args, escritura, lectura) => {
+    const { env, llamadas, cuerpo } = await entornoMcp({ ...INACTIVOS, [escritura]: json({ id: 6 }) });
+    const r = await llamar(env, nombre, args);
+    expect(r.esError, r.texto).toBe(false);
+    expect(llamadas[0]).toBe(lectura);
+    expect(llamadas).toContain(escritura);
+    expect(cuerpo(escritura)).toMatchObject(nombre === "guardar_meta" ? { estado: "activa" } : { activa: true });
+  });
+
+  it("la cuenta de pago de una tarjeta sigue resolviéndose solo entre las activas", async () => {
+    const { env, llamadas } = await entornoMcp({ ...INACTIVOS, "PUT /api/tarjetas/6": json({ id: 6 }) });
+    const r = await llamar(env, "guardar_tarjeta", { tarjeta: 6, cuenta_pago: "cuenta vieja" });
+    expect(r.esError).toBe(true);
+    expect(llamadas).toEqual(["GET /api/cuentas"]);
+  });
+});

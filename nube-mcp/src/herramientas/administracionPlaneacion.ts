@@ -9,6 +9,7 @@ import { ErrorDeHerramienta } from "../errores";
 import { aCentavos } from "../moneda";
 import {
   ANOTACIONES_ESCRITURA,
+  INACTIVOS,
   anioYMes,
   consulta,
   cuentaAnulable,
@@ -116,7 +117,7 @@ const guardarMeta = definir({
       guardada = objeto((await ctx.pedir("POST", "/api/metas", definidos({ ...resto, monto_objetivo_centavos }))).datos);
     } else {
       exigirAlgunCambio({ ...resto, monto_objetivo });
-      const id = await ctx.resolver("meta", meta);
+      const id = await ctx.resolver("meta", meta, INACTIVOS);
       guardada = objeto((await ctx.pedir("PUT", `/api/metas/${id}`, definidos({ ...resto, monto_objetivo_centavos }))).datos);
     }
     return { texto: lineaMeta(guardada), datos: guardada };
@@ -181,7 +182,7 @@ const guardarRecurrente = definir({
       rechazarCampos(args, NO_EDITABLES[tipo], `De una plantilla dada de alta solo cambian ${EDITABLES[tipo].join(", ")}. No se puede cambiar`);
       const { tipo: _t, plantilla: _p, ...cambios } = args;
       exigirAlgunCambio(cambios);
-      const id = await ctx.resolver(tipo === "gasto" ? "plantilla_gasto" : "plantilla_ingreso", plantilla);
+      const id = await ctx.resolver(tipo === "gasto" ? "plantilla_gasto" : "plantilla_ingreso", plantilla, INACTIVOS);
       const cuerpo = {
         ...definidos({ descripcion: args.descripcion, monto_centavos, monto_centavos_2, activa: args.activa }),
         ...(await referenciaDelCuerpo(ctx, "etiqueta", args.etiqueta, "etiqueta_id")),

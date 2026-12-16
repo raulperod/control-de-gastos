@@ -63,7 +63,7 @@ async function ejecutar(
   if (!props.permisos.includes(permiso)) return resultadoDeError(`Esta conexión no tiene permiso para ${verbo}.`);
   const contexto: ContextoHerramienta = {
     pedir: (metodo, ruta, cuerpo) => pedirApp(env, props, grant, herramienta.nombre, metodo, ruta, cuerpo),
-    resolver: (tipo, valor) => resolver(env, props, grant, herramienta.nombre, tipo, valor),
+    resolver: (tipo, valor, opciones) => resolver(env, props, grant, herramienta.nombre, tipo, valor, opciones),
   };
   try {
     // Borrar cuenta contra los mismos limitadores que escribir (especificación §9).

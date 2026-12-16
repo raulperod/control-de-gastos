@@ -219,6 +219,38 @@ describe("eliminar", () => {
     expect(r.texto).toContain("transferencia");
   });
 
+  it.each([
+    ["plantilla_gasto", 99, "No encontré el gasto recurrente con id 99"],
+    ["plantilla_ingreso", 99, "No encontré el ingreso recurrente con id 99"],
+    ["aportacion", 999, "No encontré la aportación con id 999"],
+    ["movimiento_ahorro", 999, "No encontré el movimiento de ahorro con id 999"],
+  ] as const)("%s que no aparece en la lectura → error sin borrar", async (tipo, id, mensaje) => {
+    const { env, llamadas } = await entorno({
+      "GET /api/ahorro": json({ cajas: [{ id: 8, nombre: "Ahorro Ficticio", movimientos: [] }] }),
+      "DELETE /api/gastos-recurrentes/99": vacio,
+      "DELETE /api/ingresos-recurrentes/99": vacio,
+      "DELETE /api/metas/aportaciones/999": vacio,
+      "DELETE /api/ahorro/movimientos/999": vacio,
+    });
+    const r = await llamar(env, "eliminar", { tipo, id });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toContain(mensaje);
+    expect(borrados(llamadas)).toEqual([]);
+  });
+
+  it("una plantilla inactiva se busca entre las inactivas, por id y por nombre (M1)", async () => {
+    const inactiva = json([{ id: 5, descripcion: "Gimnasio Ejemplo", monto_centavos: 49900, activa: false }]);
+    const { env, llamadas } = await entorno({ "GET /api/gastos-recurrentes": inactiva, "DELETE /api/gastos-recurrentes/5": vacio });
+    const r = await llamar(env, "eliminar", { tipo: "plantilla_gasto", id: "gimnasio" });
+    expect(r.esError, r.texto).toBe(false);
+    expect(llamadas).toEqual([
+      "GET /api/gastos-recurrentes?incluir_inactivas=true",
+      "GET /api/gastos-recurrentes?incluir_inactivas=true",
+      "DELETE /api/gastos-recurrentes/5",
+    ]);
+    expect(r.texto).toContain("«Gimnasio Ejemplo»");
+  });
+
   it("pago a tarjeta y movimiento de cuenta → un DELETE cada uno", async () => {
     const { env, llamadas } = await entorno({
       "DELETE /api/tarjetas/pagos/91": vacio,

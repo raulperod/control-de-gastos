@@ -69,6 +69,9 @@ export function requerido<T>(valor: T | undefined, mensaje: string): T {
 export const ANOTACIONES_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
 export const ANOTACIONES_ESCRITURA = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 
+/** Para `resolver` al editar, reactivar o eliminar: también los inactivos (no al capturar). */
+export const INACTIVOS = { incluirInactivos: true } as const;
+
 /** Fecha de una captura; sin ella, la de hoy en America/Mexico_City (`hoyDeLaApp`). */
 export const fechaDeCaptura = fecha.optional().describe("Fecha AAAA-MM-DD; sin ella, hoy");
 

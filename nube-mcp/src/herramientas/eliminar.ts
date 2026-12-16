@@ -1,12 +1,13 @@
 // `eliminar` (permiso `gastos:borrar`, especificación §7): un registro por llamada. Antes de borrar
 // lee el registro cuando la app ofrece cómo (detalle por id o la lista que lo contiene), para decir
-// qué se borró; si la lectura falla, no borra. Solo los tipos cuyo DELETE está en `RUTAS_MCP`.
+// qué se borró; si la lectura falla o el registro no aparece en ella, no borra. Por nombre se
+// encuentran también los registros inactivos. Solo los tipos cuyo DELETE está en `RUTAS_MCP`.
 import { z } from "zod";
 import { type Objeto, fecha as fechaVisible, lista, objeto, pesos } from "../compacto";
 import { ErrorDeHerramienta } from "../errores";
 import type { TipoDeNombre } from "../nombres";
 import type { Anotaciones, ContextoHerramienta } from "../tipos";
-import { consulta, definir, leer } from "./esquemas";
+import { INACTIVOS, consulta, definir, leer } from "./esquemas";
 
 const TIPOS = [
   "gasto",
@@ -52,10 +53,15 @@ async function buscarEnLista(ctx: ContextoHerramienta, ruta: string, id: number)
   return lista(await leer(ctx, ruta)).find((e) => e.id === id);
 }
 
+/** Lo que no aparece en la lectura previa no se borra: el id puede estar mal. */
+const noEncontrado = (articulo: string, id: number) =>
+  new ErrorDeHerramienta(`No encontré ${articulo} con id ${id}; no borré nada. Las herramientas de consulta dan el id.`);
+
 async function leerPlantilla(ctx: ContextoHerramienta, tipo: "gasto" | "ingreso", id: number): Promise<Lectura> {
-  const p = await buscarEnLista(ctx, `/api/${tipo === "gasto" ? "gastos" : "ingresos"}-recurrentes`, id);
+  const ruta = `/api/${tipo === "gasto" ? "gastos" : "ingresos"}-recurrentes${consulta([["incluir_inactivas", true]])}`;
+  const p = await buscarEnLista(ctx, ruta, id);
   const conservados = `Los ${tipo === "gasto" ? "gastos" : "ingresos"} ya registrados se conservan.`;
-  if (!p) return { frase: `Se borró el ${tipo} recurrente con id ${id}. ${conservados}` };
+  if (!p) throw noEncontrado(`el ${tipo} recurrente`, id);
   return { frase: `Se borró el ${tipo} recurrente «${p.descripcion}» de ${pesos(p.monto_centavos)}. ${conservados}`, registro: p };
 }
 
@@ -119,7 +125,7 @@ const BORRABLES: Record<TipoBorrable, Borrable> = {
         const a = lista(meta.aportaciones ?? []).find((e) => e.id === id);
         if (a) return { frase: `Se borró la aportación a la meta «${meta.nombre}»${de(a.fecha, a.monto_centavos)}.`, registro: a };
       }
-      return { frase: `Se borró la aportación con id ${id}.` };
+      throw noEncontrado("la aportación", id);
     },
   },
   plantilla_gasto: {
@@ -149,7 +155,7 @@ const BORRABLES: Record<TipoBorrable, Borrable> = {
           };
         }
       }
-      return { frase: `Se borró el movimiento de ahorro con id ${id}.` };
+      throw noEncontrado("el movimiento de ahorro", id);
     },
   },
   transferencia: {
@@ -202,7 +208,7 @@ export const HERRAMIENTA_ELIMINAR = definir({
       if (!borrable.catalogo) {
         throw new ErrorDeHerramienta(`Para borrar ${borrable.articulo} indica su id (un número); las herramientas de consulta lo dan.`);
       }
-      id = await ctx.resolver(borrable.catalogo, id);
+      id = await ctx.resolver(borrable.catalogo, id, INACTIVOS);
     }
     const lectura = borrable.leer && typeof id === "number" ? await borrable.leer(ctx, id) : undefined;
     await ctx.pedir("DELETE", borrable.ruta(id));

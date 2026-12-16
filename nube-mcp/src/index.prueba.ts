@@ -159,8 +159,24 @@ function conFallo(env: Env, metodo: "lookupClient" | "completeAuthorization", su
 function llamadaMcp(token: string): Request {
   return new Request(RECURSO, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+      params: {
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
   });
 }
 
@@ -322,7 +338,7 @@ describe("decidir y canjear", () => {
 
     const mcp = await llamarMcp(env, token.access_token);
     expect(mcp.status).toBe(200);
-    expect(await mcp.json()).toEqual({ estado: "pendiente" });
+    expect(((await mcp.json()) as { result: { tools: unknown[] } }).result.tools).toHaveLength(15);
   });
 
   it("la misma solicitud no se puede decidir dos veces", async () => {

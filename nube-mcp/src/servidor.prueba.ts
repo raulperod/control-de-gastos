@@ -1,0 +1,142 @@
+// El servidor MCP: la lista de herramientas, los permisos, el límite por minuto (429) y la conexión
+// rechazada por la app (401).
+import { describe, expect, it, vi } from "vitest";
+import { USUARIO } from "../pruebas/entorno";
+import { TODOS, entornoMcp, enviar, json, llamar, mensajeDe, peticionMcp } from "../pruebas/mcp";
+import { desafio401 } from "./servidor";
+import type { PropsMcp } from "./tipos";
+
+const LECTURA = [
+  "resumen_del_mes",
+  "gasto_del_mes",
+  "ingresos_del_mes",
+  "buscar_gastos",
+  "buscar_ingresos",
+  "ver_tarjetas",
+  "estado_de_cuenta",
+  "ver_msi",
+  "ver_creditos",
+  "ver_cuentas",
+  "ver_presupuestos",
+  "ver_metas",
+  "ver_recurrentes",
+  "ver_etiquetas_y_preferencias",
+  "simular",
+];
+
+const CONFIGURACION = {
+  umbral_utilizacion_medio: 30,
+  umbral_utilizacion_alto: 70,
+  umbral_presupuesto_alerta: 80,
+  umbral_presupuesto_excedido: 100,
+  tasa_isr_ahorro_bps: 50,
+};
+
+async function listar() {
+  const { env } = await entornoMcp({});
+  const respuesta = await enviar(env, TODOS, peticionMcp("tools/list"));
+  expect(respuesta.status).toBe(200);
+  return (await mensajeDe(respuesta)).result.tools as Array<Record<string, any>>;
+}
+
+describe("tools/list", () => {
+  it("registra las quince herramientas de lectura con readOnlyHint", async () => {
+    const herramientas = await listar();
+    expect(herramientas.map((h) => h.name).sort()).toEqual([...LECTURA].sort());
+    for (const h of herramientas) {
+      expect(h.annotations, h.name).toEqual({ readOnlyHint: true, openWorldHint: false });
+      expect(h.description, h.name).toBeTruthy();
+    }
+  });
+});
+
+describe("permisos", () => {
+  it("sin gastos:leer → isError «no tiene permiso» sin llamar a la app", async () => {
+    const { env, llamadas } = await entornoMcp({ "GET /api/configuracion": json(CONFIGURACION) });
+    const sinLeer: PropsMcp = { ...TODOS, permisos: ["gastos:escribir"] };
+    const r = await llamar(env, "ver_etiquetas_y_preferencias", {}, sinLeer);
+    expect(r.estado).toBe(200);
+    expect(r.esError).toBe(true);
+    expect(r.texto).toBe("Esta conexión no tiene permiso para leer");
+    expect(llamadas).toEqual([]);
+  });
+});
+
+describe("clientes de 2025", () => {
+  it("initialize sin las cabeceras de 2026-07-28 → 200 (legacy sin estado)", async () => {
+    const { env } = await entornoMcp({});
+    const peticion = new Request("https://mcp.example.com/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: peticionMcp("tools/list").headers.get("Authorization")!,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prueba", version: "1" } },
+      }),
+    });
+    const respuesta = await enviar(env, TODOS, peticion);
+    expect(respuesta.status).toBe(200);
+    expect((await mensajeDe(respuesta)).result.serverInfo.name).toBe("control-de-gastos");
+  });
+});
+
+describe("límites y conexión", () => {
+  it("límite por minuto → HTTP 429 con Retry-After 60 y el mensaje, sin llamar a la app", async () => {
+    const { env, llamadas } = await entornoMcp({}, ["LIMITE_USUARIO_LECTURA"]);
+    const r = await llamar(env, "resumen_del_mes");
+    expect(r.estado).toBe(429);
+    expect(r.encabezados.get("Retry-After")).toBe("60");
+    expect(r.mensaje.error.message).toBe("Llegaste al límite de uso; intenta de nuevo en 60 segundos");
+    expect(r.mensaje.id).toBe(1);
+    expect(llamadas).toEqual([]);
+  });
+
+  it("la app responde 401 → HTTP 401 con WWW-Authenticate", async () => {
+    const { env } = await entornoMcp({ "GET /api/dashboard": json({ detail: "No autorizado" }, 401) });
+    const r = await llamar(env, "resumen_del_mes");
+    expect(r.estado).toBe(401);
+    const desafio = r.encabezados.get("WWW-Authenticate") ?? "";
+    expect(desafio).toBe(desafio401(env));
+    expect(desafio).toContain('resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"');
+    expect(desafio).toContain('error="invalid_token"');
+  });
+
+  it("un error de la app (404) → isError con su mensaje en español", async () => {
+    const { env } = await entornoMcp({ "GET /api/metas/9": json({ detail: "No encontré esa meta" }, 404) });
+    const r = await llamar(env, "ver_metas", { meta: 9 });
+    expect(r.estado).toBe(200);
+    expect(r.esError).toBe(true);
+    expect(r.texto).toBe("No encontré esa meta");
+  });
+
+  it("una falla inesperada → «No se pudo completar; no se cambió nada», sin detalles", async () => {
+    const registro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { env } = await entornoMcp({ "GET /api/dashboard": () => new Response("{", { status: 200 }) });
+    const r = await llamar(env, "resumen_del_mes");
+    expect(r.esError).toBe(true);
+    expect(r.texto).toBe("No se pudo completar; no se cambió nada");
+    expect(registro).toHaveBeenCalledWith("mcp: falla inesperada en resumen_del_mes: Error");
+    registro.mockRestore();
+  });
+
+  it("el token interno lleva el grant y el usuario de la conexión", async () => {
+    let token = "";
+    const { env } = await entornoMcp({
+      "GET /api/configuracion": (p) => {
+        token = p.headers.get("X-Gastos-Mcp") ?? "";
+        return Response.json(CONFIGURACION);
+      },
+      "GET /api/etiquetas": json([]),
+    });
+    await llamar(env, "ver_etiquetas_y_preferencias");
+    const cuerpo = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")));
+    expect(cuerpo.sub).toBe(USUARIO);
+    expect(cuerpo.grant).toBe("grant1");
+    expect(cuerpo.herramienta).toBe("ver_etiquetas_y_preferencias");
+  });
+});

@@ -1,5 +1,8 @@
 // Tipos compartidos del Worker `gastos-mcp`.
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import type { z } from "zod";
+import type { RespuestaApp } from "./app";
+import type { TipoDeNombre } from "./nombres";
 
 /** Lo que el proveedor OAuth guarda en cada grant y entrega a `/mcp` en `ctx.props`. */
 export type PropsMcp = {
@@ -35,4 +38,37 @@ export interface Env {
   LIMITE_IP_TOKEN: RateLimit;
   /** Lo inyecta `OAuthProvider` en las peticiones que no son de la API. */
   OAUTH_PROVIDER: OAuthHelpers;
+}
+
+/** Permiso y limitadores que usa una herramienta. */
+export type TipoDeHerramienta = "lectura" | "escritura" | "borrado";
+
+/** Anotaciones MCP de una herramienta (especificación §7). */
+export interface Anotaciones {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint: false;
+}
+
+/** Lo que responde una herramienta: texto compacto y, si hay, los datos con sus `*_centavos`. */
+export type Resultado = { texto: string; datos?: Record<string, unknown> };
+
+/** La conexión y el nombre de la herramienta ya puestos. */
+export interface ContextoHerramienta {
+  /** `pedirApp` (ver `app.ts`). */
+  pedir(metodo: string, ruta: string, cuerpo?: unknown): Promise<RespuestaApp>;
+  /** `resolver` (ver `nombres.ts`): id de una tarjeta, cuenta, etc. dada por id o por nombre. */
+  resolver(tipo: TipoDeNombre, valor: number | string): Promise<number>;
+}
+
+/** Una herramienta MCP: su esquema de entrada y lo que hace con la app. */
+export interface Herramienta<E extends z.ZodObject = z.ZodObject> {
+  nombre: string;
+  tipo: TipoDeHerramienta;
+  descripcion: string;
+  esquema: E;
+  anotaciones: Anotaciones;
+  /** Los errores para el agente se lanzan como `ErrorDeHerramienta`. */
+  ejecutar(contexto: ContextoHerramienta, args: z.infer<E>): Promise<Resultado>;
 }

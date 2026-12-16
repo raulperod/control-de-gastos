@@ -13,12 +13,14 @@
 //   `@modelcontextprotocol/server` 2.4.0 exacta, igual que la 0.36.
 // - `@modelcontextprotocol/server`: la vigente es 2.5.0, pero se fija 2.4.0, la que pide `agents`.
 // - `zod` 4.6.7, la vigente y la de Kairos.
-// `agents`, el SDK y `zod` los usan las herramientas MCP de tareas posteriores.
+// `createMcpHandler` de `agents/mcp/server` es sin estado (Tarea 8): sirve la revisión 2026-07-28 y,
+// en el mismo endpoint, a los clientes de 2025 (`legacy: "stateless"`).
 import { OAuthProvider, type OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
 import { PERMISOS, autorizar, grantDelToken } from "./autorizacion";
 import { emisor, recurso } from "./direccion";
 import { anotarUso, atenderInterno, esRutaInterna } from "./interno";
 import { limitarPorIp } from "./limiteIp";
+import { atenderMcp } from "./servidor";
 import type { Env, PropsMcp } from "./tipos";
 
 const HORA_S = 60 * 60;
@@ -36,8 +38,8 @@ const manejadorPorOmision: ExportedHandler<Env> = {
 
 /**
  * `/mcp` con token válido: el proveedor ya respondió 401 a la petición sin token o con uno
- * inválido, vencido, revocado o de otra audiencia, y dejó la conexión en `ctx.props`.
- * Provisional: las herramientas llegan en tareas posteriores.
+ * inválido, vencido, revocado o de otra audiencia, y dejó la conexión en `ctx.props`. El uso se
+ * anota aparte, sin retrasar la respuesta.
  */
 const manejadorMcp = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -48,7 +50,7 @@ const manejadorMcp = {
         anotarUso(env, props.usuario_id, grant).catch((error) => console.error("mcp: no se pudo anotar el uso", error)),
       );
     }
-    return Response.json({ estado: "pendiente" });
+    return atenderMcp(request, env, ctx);
   },
 };
 

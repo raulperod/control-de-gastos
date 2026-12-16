@@ -91,6 +91,9 @@ export async function atender(
       return deApi(error(401, MENSAJE_SIN_SEGUNDO_PASO, { "WWW-Authenticate": "Bearer" }));
     case "sin_llaves":
       return deApi(error(503, MENSAJE_SIN_LLAVES));
+    case "mcp":
+    case "valida":
+      break;
   }
 
   // La librería usa este encabezado para elegir el puerto; con otro, el contenedor

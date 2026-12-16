@@ -104,6 +104,13 @@ describe("verificarTokenMcp", () => {
     expect((await verificarTokenMcp(await firmar({ iat: ahora, exp: ahora }), llavePublica)).tipo).toBe("invalida");
   });
 
+  it.each([
+    ["exp", { exp: Math.floor(Date.now() / 1000) + 30.5 }],
+    ["iat", { iat: Math.floor(Date.now() / 1000) - 0.5 }],
+  ])("rechaza un %s no entero, como el backend", async (_nombre, opciones) => {
+    expect(await verificarTokenMcp(await firmar(opciones), llavePublica)).toEqual({ tipo: "invalida" });
+  });
+
   it("rechaza un iat en el futuro más allá del margen", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const token = await firmar({ iat: ahora + 300, exp: ahora + 360 });

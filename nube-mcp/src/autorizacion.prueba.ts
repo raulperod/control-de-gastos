@@ -6,7 +6,9 @@ import {
   idAleatorio,
   permisosConcedidos,
   permisosPedidos,
+  paginaDeError,
   redireccionDeRechazo,
+  redireccionRegistrada,
   urlDeConsentimiento,
 } from "./autorizacion";
 
@@ -98,5 +100,44 @@ describe("idAleatorio", () => {
     const a = idAleatorio();
     expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(idAleatorio()).not.toBe(a);
+  });
+});
+
+describe("redireccionRegistrada", () => {
+  it("fuera de loopback exige la dirección exacta", () => {
+    expect(redireccionRegistrada("https://ia.example/cb", ["https://ia.example/cb"])).toBe(true);
+    expect(redireccionRegistrada("https://ia.example:8443/cb", ["https://ia.example/cb"])).toBe(false);
+    expect(redireccionRegistrada("https://ia.example/cb?x=1", ["https://ia.example/cb"])).toBe(false);
+  });
+
+  it.each(["http://127.0.0.1:5678/cb", "http://localhost:1/cb", "http://[::1]:9/cb"])(
+    "en loopback (RFC 8252) el puerto es libre: %s",
+    (pedida) => {
+      const registrada = pedida.replace(/:\d+\/cb$/, "/cb");
+      expect(redireccionRegistrada(pedida, [registrada.replace("/cb", ":1234/cb")])).toBe(true);
+    },
+  );
+
+  it("en loopback siguen contando protocolo, host, ruta y consulta", () => {
+    const registradas = ["http://127.0.0.1:1234/cb?a=1"];
+    expect(redireccionRegistrada("http://127.0.0.1:9/cb?a=1", registradas)).toBe(true);
+    expect(redireccionRegistrada("https://127.0.0.1:9/cb?a=1", registradas)).toBe(false);
+    expect(redireccionRegistrada("http://localhost:9/cb?a=1", registradas)).toBe(false);
+    expect(redireccionRegistrada("http://127.0.0.1:9/otra?a=1", registradas)).toBe(false);
+    expect(redireccionRegistrada("http://127.0.0.1:9/cb?a=2", registradas)).toBe(false);
+  });
+
+  it("una dirección ilegible no coincide", () => {
+    expect(redireccionRegistrada("no es url", ["http://127.0.0.1/cb"])).toBe(false);
+  });
+});
+
+describe("paginaDeError", () => {
+  it("dice en el título que es un error, con borde completo y sin barra lateral", async () => {
+    const html = await paginaDeError("Algo falló").text();
+    expect(html).toContain("<h1>Error: no se pudo conectar la app</h1>");
+    expect(html).toContain("color-scheme: light dark");
+    expect(html).not.toMatch(/border-left/);
+    expect(html).toMatch(/border: 1px solid/);
   });
 });

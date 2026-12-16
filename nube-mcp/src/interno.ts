@@ -7,6 +7,7 @@ import {
   permisosConcedidos,
   permisosPedidos,
   redireccionDeRechazo,
+  redireccionRegistrada,
   type SolicitudGuardada,
 } from "./autorizacion";
 import type { Env, PropsMcp } from "./tipos";
@@ -128,31 +129,44 @@ async function decidir(env: Env, cuerpo: Record<string, unknown>): Promise<Respo
   ) {
     return errorDeDatos("Faltan solicitud, usuario_id, permisos o aceptar válidos");
   }
+  // Leer y borrar no es atómico: dos decisiones simultáneas podrían leer la misma solicitud. Se
+  // acepta porque solo llama `control-gastos` con la sesión del usuario y el secreto, el código que
+  // resulta es de un solo uso y `revokeExistingGrants` deja un único grant por app y usuario.
   const guardada = await leerSolicitud(env, id);
   if (!guardada) return noEncontrado();
   await env.OAUTH_KV.delete(llaveDeSolicitud(id));
   const peticion = guardada.authRequest;
 
-  if (!aceptar) {
-    // La redirección se validó al pedir la autorización; antes de usarla otra vez se comprueba
-    // que el cliente siga registrado con ella (pudo borrarse en estos minutos).
-    const cliente = await env.OAUTH_PROVIDER.lookupClient(peticion.clientId);
-    if (!cliente?.redirectUris.includes(peticion.redirectUri)) return noEncontrado();
-    return json({ redireccion: redireccionDeRechazo(peticion.redirectUri, peticion.state, peticion.issuer) });
-  }
+  try {
+    if (!aceptar) {
+      // La redirección se validó al pedir la autorización; antes de usarla otra vez se comprueba
+      // que el cliente siga registrado con ella (pudo borrarse en estos minutos).
+      const cliente = await env.OAUTH_PROVIDER.lookupClient(peticion.clientId);
+      if (!cliente || !redireccionRegistrada(peticion.redirectUri, cliente.redirectUris)) return noEncontrado();
+      return json({ redireccion: redireccionDeRechazo(peticion.redirectUri, peticion.state, peticion.issuer) });
+    }
 
-  const concedidos = permisosConcedidos(permisosPedidos(peticion.scope), permisos as string[]);
-  const props: PropsMcp = { usuario_id, permisos: concedidos, cliente: guardada.cliente.nombre };
-  const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
-    request: peticion,
-    userId: usuario_id,
-    scope: concedidos,
-    props,
-    metadata: { cliente: guardada.cliente.nombre },
-    // Una app, una conexión por usuario: también con Client ID Metadata Documents.
-    revokeExistingGrants: true,
-  });
-  return json({ redireccion: redirectTo });
+    const concedidos = permisosConcedidos(permisosPedidos(peticion.scope), permisos as string[]);
+    const props: PropsMcp = { usuario_id, permisos: concedidos, cliente: guardada.cliente.nombre };
+    const previos = (await todosLosGrants(env, usuario_id)).filter((g) => g.clientId === peticion.clientId);
+    const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
+      request: peticion,
+      userId: usuario_id,
+      scope: concedidos,
+      props,
+      metadata: { cliente: guardada.cliente.nombre },
+      // Una app, una conexión por usuario: también con Client ID Metadata Documents.
+      revokeExistingGrants: true,
+    });
+    await Promise.all(previos.map((g) => env.OAUTH_KV.delete(llaveDeUso(usuario_id, g.id))));
+    return json({ redireccion: redirectTo });
+  } catch (error) {
+    console.error("mcp: no se pudo completar la decisión", error);
+    return Response.json(
+      { detail: "No se pudo completar la conexión. Vuelve a intentarlo desde tu app." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
 
 /** `GET /interno/conexiones?usuario_id=` → `[{grant_id, cliente, permisos, creada_en, ultimo_uso}]`. */

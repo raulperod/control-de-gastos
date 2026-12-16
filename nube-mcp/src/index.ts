@@ -43,7 +43,11 @@ const manejadorMcp = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const props = (ctx as ExecutionContext & { props: PropsMcp }).props;
     const grant = grantDelToken(request.headers.get("Authorization"));
-    if (grant) await anotarUso(env, props.usuario_id, grant);
+    if (grant) {
+      ctx.waitUntil(
+        anotarUso(env, props.usuario_id, grant).catch((error) => console.error("mcp: no se pudo anotar el uso", error)),
+      );
+    }
     return Response.json({ estado: "pendiente" });
   },
 };

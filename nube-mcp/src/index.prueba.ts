@@ -14,6 +14,19 @@ import {
 import worker, { opcionesDelProveedor } from "./index";
 import type { Env, PropsMcp } from "./tipos";
 
+// Avisos esperados del proveedor que se callan, antes de importar el Worker: al cargarse, que CIMD
+// está desactivado (en Node no existe `global_fetch_strictly_public`), y el registro de los 401 que
+// estas pruebas provocan a propósito.
+vi.hoisted(() => {
+  const avisar = console.warn.bind(console);
+  const esperados = ["CIMD (Client ID Metadata Document) is disabled", "OAuth error response: 401 invalid_token"];
+  vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+    const texto = args[0];
+    if (typeof texto === "string" && esperados.some((e) => texto.startsWith(e))) return;
+    avisar(...args);
+  });
+});
+
 const REDIRECCION = "https://ia.example/cb";
 const RECURSO = `${URL_MCP_PRUEBA}/mcp`;
 const TODOS = "gastos:leer gastos:escribir gastos:borrar";
@@ -39,14 +52,14 @@ async function pkce(): Promise<{ verificador: string; reto: string }> {
   return { verificador, reto };
 }
 
-async function registrar(env: Env, nombre = "App de prueba"): Promise<string> {
+async function registrar(env: Env, nombre = "App de prueba", redirecciones = [REDIRECCION]): Promise<string> {
   const r = await pedir(
     env,
     new Request(`${URL_MCP_PRUEBA}/registro`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        redirect_uris: [REDIRECCION],
+        redirect_uris: redirecciones,
         client_name: nombre,
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code", "refresh_token"],
@@ -64,12 +77,16 @@ interface Autorizacion {
   solicitud: string | null;
 }
 
-async function autorizar(env: Env, clientId: string, opciones: { pkce?: boolean; scope?: string } = {}): Promise<Autorizacion> {
+async function autorizar(
+  env: Env,
+  clientId: string,
+  opciones: { pkce?: boolean; scope?: string; redireccion?: string } = {},
+): Promise<Autorizacion> {
   const { verificador, reto } = await pkce();
   const url = new URL(`${URL_MCP_PRUEBA}/autorizar`);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("client_id", clientId);
-  url.searchParams.set("redirect_uri", REDIRECCION);
+  url.searchParams.set("redirect_uri", opciones.redireccion ?? REDIRECCION);
   url.searchParams.set("state", "estado-1");
   url.searchParams.set("scope", opciones.scope ?? TODOS);
   url.searchParams.set("resource", RECURSO);
@@ -132,15 +149,23 @@ async function conectar(env: Env, permisos: string[] = TODOS.split(" "), clientI
   return { cliente, token: token.access_token, redireccion: cuerpo!.redireccion };
 }
 
+/** El mismo `Env` con un método de los ayudantes del proveedor sustituido. */
+function conFallo(env: Env, metodo: "lookupClient" | "completeAuthorization", sustituto: () => Promise<never>): Env {
+  const ayudantes = Object.create(env.OAUTH_PROVIDER);
+  ayudantes[metodo] = sustituto;
+  return { ...env, OAUTH_PROVIDER: ayudantes };
+}
+
+function llamadaMcp(token: string): Request {
+  return new Request(RECURSO, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+  });
+}
+
 function llamarMcp(env: Env, token: string): Promise<Response> {
-  return pedir(
-    env,
-    new Request(RECURSO, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-    }),
-  );
+  return pedir(env, llamadaMcp(token));
 }
 
 describe("descubrimiento", () => {
@@ -323,14 +348,52 @@ describe("decidir y canjear", () => {
     expect([...kv.datos.keys()].some((l) => l.startsWith("grant:"))).toBe(false);
   });
 
-  it("una segunda aceptación del mismo cliente borra el grant anterior", async () => {
+  it("rechazar con redirección loopback en otro puerto (RFC 8252) → access_denied", async () => {
     const { env } = entornoDePrueba();
+    const cliente = await registrar(env, "App local", ["http://127.0.0.1:1234/cb"]);
+    const { solicitud } = await autorizar(env, cliente, { redireccion: "http://127.0.0.1:5678/cb" });
+    expect(solicitud).toBeTruthy();
+    const { estado, cuerpo } = await decidir(env, solicitud!, false);
+    expect(estado).toBe(200);
+    const destino = new URL(cuerpo!.redireccion);
+    expect(destino.origin + destino.pathname).toBe("http://127.0.0.1:5678/cb");
+    expect(destino.searchParams.get("error")).toBe("access_denied");
+  });
+
+  it.each([
+    ["lookupClient", false],
+    ["completeAuthorization", true],
+  ] as const)("si %s falla → 502 con detail, no un 500", async (metodo, aceptar) => {
+    const { env } = entornoDePrueba();
+    const cliente = await registrar(env);
+    const { solicitud } = await autorizar(env, cliente);
+    const registrarError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fallar = vi.fn(async () => {
+      throw new Error("KV caído");
+    });
+    const r = await pedir(
+      conFallo(env, metodo, fallar),
+      interno("/interno/decidir", { cuerpo: { solicitud, usuario_id: USUARIO, permisos: [], aceptar } }),
+    );
+    expect(fallar).toHaveBeenCalled();
+    expect(r.status).toBe(502);
+    expect(await r.json()).toEqual({ detail: "No se pudo completar la conexión. Vuelve a intentarlo desde tu app." });
+    expect(registrarError).toHaveBeenCalled();
+    registrarError.mockRestore();
+  });
+
+  it("una segunda aceptación del mismo cliente borra el grant anterior y su marca de uso", async () => {
+    const { env, kv } = entornoDePrueba();
     const primera = await conectar(env);
+    await llamarMcp(env, primera.token);
+    const marcas = () => [...kv.datos.keys()].filter((l) => l.startsWith(`uso:${USUARIO}:`));
+    expect(marcas()).toHaveLength(1);
     const segunda = await conectar(env, ["gastos:leer"], primera.cliente);
     const r = await pedir(env, interno(`/interno/conexiones?usuario_id=${USUARIO}`));
     const conexiones = (await r.json()) as Array<{ grant_id: string; permisos: string[] }>;
     expect(conexiones).toHaveLength(1);
     expect(conexiones[0].permisos).toEqual(["gastos:leer"]);
+    expect(marcas()).toEqual([]);
     expect((await llamarMcp(env, primera.token)).status).toBe(401);
     expect((await llamarMcp(env, segunda.token)).status).toBe(200);
   });
@@ -384,6 +447,17 @@ describe("conexiones, último uso y revocar", () => {
     await llamarMcp(env, token);
     expect(usos()).toBe(1);
     expect(kv.datos.get(llave)?.valor).toBe("2026-12-15T18:59:00Z");
+  });
+
+  it("el último uso se anota con waitUntil, fuera de la ruta crítica", async () => {
+    const { env, kv } = entornoDePrueba();
+    const { token } = await conectar(env);
+    const ctx = contexto();
+    const r = await worker.fetch(llamadaMcp(token) as Parameters<typeof worker.fetch>[0], env, ctx);
+    expect(r.status).toBe(200);
+    expect(ctx.pendientes).toHaveLength(1);
+    await Promise.all(ctx.pendientes);
+    expect([...kv.datos.keys()].filter((l) => l.startsWith(`uso:${USUARIO}:`))).toHaveLength(1);
   });
 
   it("revocar → 204 y la siguiente llamada a /mcp con ese token responde 401", async () => {

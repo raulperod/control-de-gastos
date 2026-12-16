@@ -56,6 +56,39 @@ export function redireccionDeRechazo(redirectUri: string, state: string, emisor?
   return redireccionConError("access_denied", redirectUri, state, emisor);
 }
 
+/** 127.0.0.0/8, `::1` y `localhost`: los anfitriones loopback de RFC 8252 §7.3, como el proveedor. */
+function esLoopback(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host === "localhost" || host === "::1" || host === "[::1]") return true;
+  const ipv4 = /^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  return ipv4 !== null && ipv4.slice(1).every((octeto) => Number(octeto) <= 255);
+}
+
+/**
+ * `true` si `pedida` es una de las redirecciones registradas con la regla del proveedor: igual
+ * exacta, o en loopback (RFC 8252 §7.3) con el mismo protocolo, anfitrión, ruta y consulta y
+ * cualquier puerto, porque las apps nativas abren un puerto libre en cada conexión.
+ */
+export function redireccionRegistrada(pedida: string, registradas: string[]): boolean {
+  return registradas.some((registrada) => {
+    if (pedida === registrada) return true;
+    try {
+      const a = new URL(pedida);
+      const b = new URL(registrada);
+      return (
+        esLoopback(a.hostname) &&
+        esLoopback(b.hostname) &&
+        a.protocol === b.protocol &&
+        a.hostname === b.hostname &&
+        a.pathname === b.pathname &&
+        a.search === b.search
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
  * El id del grant de un encabezado `Authorization: Bearer <token>`. El proveedor emite sus tokens
  * con la forma `usuario:grant:secreto` (documentada en su configuración avanzada) y no expone el
@@ -172,14 +205,15 @@ export function paginaDeError(mensaje: string, estado = 400): Response {
   :root { color-scheme: light dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center;
          font: 400 1rem/1.5 system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
-  main { max-width: 32rem; margin: 24px; padding: 32px; border-radius: 6px; border-left: 4px solid #b42318; }
+  main { max-width: 32rem; margin: 24px; padding: 32px; border-radius: 6px;
+         border: 1px solid rgb(180 35 24 / 0.45); background: rgb(180 35 24 / 0.06); }
   h1 { margin: 0 0 12px; font-size: 1.25rem; line-height: 1.2; }
   p { margin: 0; }
 </style>
 </head>
 <body>
 <main>
-<h1>No se pudo conectar la app</h1>
+<h1>Error: no se pudo conectar la app</h1>
 <p>${escapar(mensaje)}</p>
 </main>
 </body>

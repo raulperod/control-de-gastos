@@ -475,6 +475,75 @@ describe("confirmar_recurrente y omitir_recurrente (Foco de revisión 3)", () =>
   });
 });
 
+describe("recurrentes con cruce de año y en desorden", () => {
+  const ocurrencia = (fecha: string) => ({
+    recurrente_id: 3,
+    descripcion: "Internet Ejemplo",
+    fecha,
+    monto_sugerido_centavos: 59900,
+    dias_de_retraso: 0,
+  });
+  const pendientes = (...fechas: string[]) => ({ gastos: fechas.map(ocurrencia), ingresos: [] });
+  const confirmado = (fecha: string) => ({ ...GASTO, id: 22, fecha, descripcion: "Internet Ejemplo", monto_centavos: 59900 });
+
+  it("pendientes 2027-01-15 y 2026-12-15 → confirma la de 2026-12-15", async () => {
+    const { env, cuerpo } = await entorno({
+      "GET /api/recurrentes/pendientes": json(pendientes("2027-01-15", "2026-12-15")),
+      "POST /api/gastos-recurrentes/3/confirmar": json(confirmado("2026-12-15"), 201),
+    });
+    const r = await llamar(env, "confirmar_recurrente", { plantilla: 3, tipo: "gasto" });
+    expect(r.esError, r.texto).toBe(false);
+    expect(cuerpo("POST /api/gastos-recurrentes/3/confirmar")).toEqual({ fecha: "2026-12-15", monto_centavos: 59900 });
+    expect(r.texto).toContain("Confirmé la de 15/12/2026");
+    expect(r.texto).toContain("queda 1 pendiente");
+  });
+
+  it("tres en desorden → confirma la más antigua y dice «quedan 2»", async () => {
+    const { env, cuerpo } = await entorno({
+      "GET /api/recurrentes/pendientes": json(pendientes("2027-01-15", "2026-11-15", "2026-12-15")),
+      "POST /api/gastos-recurrentes/3/confirmar": json(confirmado("2026-11-15"), 201),
+    });
+    const r = await llamar(env, "confirmar_recurrente", { plantilla: 3, tipo: "gasto" });
+    expect(cuerpo("POST /api/gastos-recurrentes/3/confirmar")).toEqual({ fecha: "2026-11-15", monto_centavos: 59900 });
+    expect(r.texto).toContain("quedan 2 pendientes");
+    expect(r.estructurado.pendientes_restantes).toBe(2);
+  });
+
+  it("omitir con cruce de año → omite la de 2026-12-15", async () => {
+    const { env, cuerpo } = await entorno({
+      "GET /api/recurrentes/pendientes": json(pendientes("2027-01-15", "2026-12-15")),
+      "POST /api/gastos-recurrentes/3/omitir": () => new Response(null, { status: 204 }),
+    });
+    const r = await llamar(env, "omitir_recurrente", { plantilla: 3, tipo: "gasto" });
+    expect(cuerpo("POST /api/gastos-recurrentes/3/omitir")).toEqual({ fecha: "2026-12-15" });
+    expect(r.texto).toContain("Omití la de 15/12/2026");
+    expect(r.texto).toContain("queda 1 pendiente");
+  });
+
+  it("omitir tres en desorden → la más antigua y «quedan 2»", async () => {
+    const { env, cuerpo } = await entorno({
+      "GET /api/recurrentes/pendientes": json(pendientes("2027-01-15", "2026-11-15", "2026-12-15")),
+      "POST /api/gastos-recurrentes/3/omitir": () => new Response(null, { status: 204 }),
+    });
+    const r = await llamar(env, "omitir_recurrente", { plantilla: 3, tipo: "gasto" });
+    expect(cuerpo("POST /api/gastos-recurrentes/3/omitir")).toEqual({ fecha: "2026-11-15" });
+    expect(r.texto).toContain("quedan 2 pendientes");
+  });
+
+  it("confirmar con una excepción de red en el POST → «no se pudo confirmar» y un solo POST", async () => {
+    const { env, llamadas } = await entorno({
+      "GET /api/recurrentes/pendientes": json(pendientes("2026-12-15")),
+      "POST /api/gastos-recurrentes/3/confirmar": () => {
+        throw new TypeError("Network connection lost.");
+      },
+    });
+    const r = await llamar(env, "confirmar_recurrente", { plantilla: 3, tipo: "gasto" });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toBe("No se pudo confirmar si se guardó. Revisa antes de repetirlo.");
+    expect(llamadas.filter((l) => l.startsWith("POST"))).toEqual(["POST /api/gastos-recurrentes/3/confirmar"]);
+  });
+});
+
 describe("pagar_tarjeta", () => {
   const PAGO = { id: 61, tarjeta_id: 4, fecha: "2026-09-04", monto_centavos: 123456, nota: "", cuenta_id: 7, mensualidades_cubiertas: 2 };
 

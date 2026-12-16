@@ -42,7 +42,10 @@ export function porcentaje(valor: unknown): string {
 /** Puntos base enteros → «12.50 %», con aritmética entera. */
 export function tasa(bps: unknown): string {
   if (typeof bps !== "number" || !Number.isSafeInteger(bps)) return "sin tasa";
-  return `${Math.floor(bps / 100)}.${String(bps % 100).padStart(2, "0")} %`;
+  // El signo va aparte: con `Math.floor` y `%` sobre un negativo saldría «-1.-50 %».
+  const signo = bps < 0 ? "-" : "";
+  const absoluto = Math.abs(bps);
+  return `${signo}${Math.floor(absoluto / 100)}.${String(absoluto % 100).padStart(2, "0")} %`;
 }
 
 /** `{anio, mes}` del mes en curso en la zona de la app. */

@@ -25,6 +25,9 @@ describe("piezas de texto", () => {
   it("tasa en puntos base con aritmética entera", () => {
     expect(tasa(1250)).toBe("12.50 %");
     expect(tasa(5)).toBe("0.05 %");
+    expect(tasa(0)).toBe("0.00 %");
+    expect(tasa(-50)).toBe("-0.50 %");
+    expect(tasa(-1250)).toBe("-12.50 %");
   });
 
   it("paginar dice la página aunque quepa en una", () => {

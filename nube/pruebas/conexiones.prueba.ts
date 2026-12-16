@@ -208,6 +208,26 @@ describe("aceptar", () => {
     expect(llamadas).toHaveLength(0);
   });
 
+  it("totp de hace 300 s exactos: se acepta", async () => {
+    const r = await atenderConexiones(enviar("POST", ruta, cuerpo), entornoCon(), conTotp(300), AHORA_MS);
+    expect(r?.status).toBe(200);
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it("totp 10 s en el futuro (reloj adelantado): se acepta; 11 s: 403", async () => {
+    const adelantado = await atenderConexiones(enviar("POST", ruta, cuerpo), entornoCon(), conTotp(-10), AHORA_MS);
+    expect(adelantado?.status).toBe(200);
+    const demasiado = await atenderConexiones(enviar("POST", ruta, cuerpo), entornoCon(), conTotp(-11), AHORA_MS);
+    expect(demasiado?.status).toBe(403);
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it("aceptar con permisos vacíos manda solo gastos:leer", async () => {
+    const r = await atenderConexiones(enviar("POST", ruta, { permisos: [] }), entornoCon(), conTotp(1), AHORA_MS);
+    expect(r?.status).toBe(200);
+    expect((cuerpos[0] as { permisos: string[] }).permisos).toEqual(["gastos:leer"]);
+  });
+
   it("el límite es TOTP_RECIENTE_S", () => {
     expect(TOTP_RECIENTE_S).toBe(300);
   });

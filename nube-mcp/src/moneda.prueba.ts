@@ -15,11 +15,18 @@ describe("aCentavos", () => {
     ["0.1", 10],
     ["0.01", 1],
     ["$1,000", 100000],
+    ["0.29", 29],
+    ["1.15", 115],
+    ["19.99", 1999],
+    ["1,234,567.89", 123456789],
   ])("acepta %j", (texto, esperado) => {
     expect(aCentavos(texto)).toBe(esperado);
   });
 
-  it.each(["350,5", "-5", "0", "0.00", "1.234", "1e3", "", "abc", "12,34.00", "$", "1,23", "99999999999999999999"])(
+  it.each([
+    "350,5", "-5", "0", "0.00", "1.234", "1e3", "", "abc", "12,34.00", "$", "1,23", "99999999999999999999",
+    "350.", ".5", "+350", "1,2345", "1.005", "٣٥٠", "３５０", "35٠.00",
+  ])(
     "rechaza %j con el formato esperado",
     (texto) => {
       expect(() => aCentavos(texto)).toThrow(ErrorDeHerramienta);
@@ -50,6 +57,12 @@ describe("aPesos", () => {
     expect(aPesos(123456)).toBe("$1,234.56");
     expect(aPesos(5)).toBe("$0.05");
     expect(aPesos(100000000)).toBe("$1,000,000.00");
+  });
+
+  it("los negativos llevan el signo antes del peso", () => {
+    expect(aPesos(-5)).toBe("-$0.05");
+    expect(aPesos(-123456)).toBe("-$1,234.56");
+    expect(aPesos(0)).toBe("$0.00");
   });
 
   it.each([1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 2, Number.POSITIVE_INFINITY])("rechaza %s", (valor) => {

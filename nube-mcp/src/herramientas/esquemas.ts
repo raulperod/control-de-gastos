@@ -58,6 +58,32 @@ export function requerido<T>(valor: T | undefined, mensaje: string): T {
 }
 
 export const ANOTACIONES_LECTURA = { readOnlyHint: true, openWorldHint: false } as const;
+export const ANOTACIONES_ESCRITURA = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+
+/** Fecha de una captura; sin ella, la de hoy en America/Mexico_City (`hoyDeLaApp`). */
+export const fechaDeCaptura = fecha.optional().describe("Fecha AAAA-MM-DD; sin ella, hoy");
+
+/** Una cuenta que se puede omitir (la app decide cuál) o anular (ninguna). */
+export const cuentaAnulable = idONombre.nullable().optional();
+
+/** `{cuenta_id}` para el cuerpo: nada si se omitió, `null` si se anuló, el id si se dio. */
+export async function cuentaDelCuerpo(
+  contexto: ContextoHerramienta,
+  cuenta: number | string | null | undefined,
+): Promise<{ cuenta_id?: number | null }> {
+  if (cuenta === undefined) return {};
+  return { cuenta_id: cuenta === null ? null : await contexto.resolver("cuenta", cuenta) };
+}
+
+/** Ids de etiquetas dadas por id o nombre, en orden. */
+export async function idsDeEtiquetas(contexto: ContextoHerramienta, etiquetas: Array<number | string>): Promise<number[]> {
+  const ids: number[] = [];
+  for (const etiqueta of etiquetas) ids.push(await contexto.resolver("etiqueta", etiqueta));
+  return ids;
+}
+
+/** Cómo nombrar en la respuesta algo que el agente dio por id o por nombre. */
+export const nombreDado = (valor: number | string) => (typeof valor === "number" ? `id ${valor}` : `«${valor}»`);
 
 /** Una herramienta con su tipo de entrada concreto, guardada junto a las demás. */
 export function definir<E extends z.ZodObject>(herramienta: Herramienta<E>): Herramienta {

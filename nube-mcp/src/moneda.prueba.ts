@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ErrorDeHerramienta } from "./errores";
-import { aCentavos, aPesos } from "./moneda";
+import { aCentavos, aPesos, saldoACentavos } from "./moneda";
 
 const MENSAJE = "Escribe el monto en pesos, por ejemplo 1234.56";
 
@@ -26,6 +26,23 @@ describe("aCentavos", () => {
       expect(() => aCentavos(texto)).toThrow(MENSAJE);
     },
   );
+});
+
+describe("saldoACentavos", () => {
+  it.each([
+    ["0", 0],
+    ["-250.50", -25050],
+    ["$1,234.56", 123456],
+    [" -0.01 ", -1],
+    ["-$5", -500],
+    ["-0", 0],
+  ])("acepta %j", (texto, esperado) => {
+    expect(saldoACentavos(texto)).toBe(esperado);
+  });
+
+  it.each(["250,5", "--5", "1e3", "", "1.234", "- 5", "99999999999999999999"])("rechaza %j", (texto) => {
+    expect(() => saldoACentavos(texto)).toThrow("Escribe el saldo en pesos, por ejemplo 1234.56 o -250");
+  });
 });
 
 describe("aPesos", () => {

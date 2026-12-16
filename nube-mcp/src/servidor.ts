@@ -6,6 +6,7 @@ import { pedirApp } from "./app";
 import { PERMISOS, grantDelToken } from "./autorizacion";
 import { metadatosDelRecurso } from "./direccion";
 import { ErrorDeConexion, ErrorDeHerramienta } from "./errores";
+import { HERRAMIENTAS_CAPTURA } from "./herramientas/captura";
 import { HERRAMIENTAS_LECTURA } from "./herramientas/lectura";
 import { limitar, mensajeDeLimite } from "./limites";
 import { resolver } from "./nombres";
@@ -19,7 +20,7 @@ export function desafio401(env: Pick<Env, "URL_MCP">): string {
   );
 }
 
-export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_LECTURA];
+export const HERRAMIENTAS: Herramienta[] = [...HERRAMIENTAS_LECTURA, ...HERRAMIENTAS_CAPTURA];
 
 const PERMISO_DE: Record<TipoDeHerramienta, { permiso: string; verbo: string }> = {
   lectura: { permiso: "gastos:leer", verbo: "leer" },

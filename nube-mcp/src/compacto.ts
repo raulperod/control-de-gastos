@@ -54,6 +54,18 @@ export function mesDeHoy(instante: Date = new Date()): { anio: number; mes: numb
   return { anio: parte("year"), mes: parte("month") };
 }
 
+/** La fecha de hoy (`AAAA-MM-DD`) en la zona de la app: la que usa una captura sin fecha. */
+export function hoyDeLaApp(instante: Date = new Date()): string {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: ZONA_APP,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instante);
+  const parte = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
+  return `${parte("year")}-${parte("month")}-${parte("day")}`;
+}
+
 /** Una página de `elementos` (1-indexada) y el renglón que la describe. */
 export function paginar<T>(elementos: T[], pagina: number, porPagina: number): { pagina: T[]; aviso: string } {
   const total = elementos.length;

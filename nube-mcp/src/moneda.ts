@@ -5,20 +5,39 @@ import { ErrorDeHerramienta } from "./errores";
 const MENSAJE_MONTO = "Escribe el monto en pesos, por ejemplo 1234.56";
 const FORMATO_MONTO = /^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
 
+/** Centavos de un texto sin signo con el formato de `FORMATO_MONTO`; `null` si no lo tiene. */
+function centavosDe(limpio: string): bigint | null {
+  if (!FORMATO_MONTO.test(limpio)) return null;
+  const [parteEntera, parteDecimal = ""] = limpio.replace(/[$,]/g, "").split(".");
+  return BigInt(parteEntera!) * 100n + BigInt(parteDecimal.padEnd(2, "0"));
+}
+
+const MAXIMO = BigInt(Number.MAX_SAFE_INTEGER);
+
 /**
  * «350», «1,234.56», «$350» o « 350.5 » → centavos enteros. Rechaza coma decimal, negativos, cero,
  * más de dos decimales, notación científica y montos que no caben en un entero seguro.
  */
 export function aCentavos(texto: string): number {
-  const limpio = texto.trim();
-  const coincidencia = FORMATO_MONTO.exec(limpio);
-  if (!coincidencia) throw new ErrorDeHerramienta(MENSAJE_MONTO);
-  const [parteEntera, parteDecimal = ""] = limpio.replace(/[$,]/g, "").split(".");
-  const centavos = BigInt(parteEntera) * 100n + BigInt(parteDecimal.padEnd(2, "0"));
-  if (centavos <= 0n || centavos > BigInt(Number.MAX_SAFE_INTEGER)) {
+  const centavos = centavosDe(texto.trim());
+  if (centavos === null || centavos <= 0n || centavos > MAXIMO) {
     throw new ErrorDeHerramienta(MENSAJE_MONTO);
   }
   return Number(centavos);
+}
+
+const MENSAJE_SALDO = "Escribe el saldo en pesos, por ejemplo 1234.56 o -250";
+
+/**
+ * Un saldo (ajuste al banco): como `aCentavos`, pero admite cero y un «-» al frente, porque una
+ * cuenta de débito puede estar sobregirada.
+ */
+export function saldoACentavos(texto: string): number {
+  const limpio = texto.trim();
+  const negativo = limpio.startsWith("-");
+  const centavos = centavosDe(negativo ? limpio.slice(1) : limpio);
+  if (centavos === null || centavos > MAXIMO) throw new ErrorDeHerramienta(MENSAJE_SALDO);
+  return negativo && centavos > 0n ? -Number(centavos) : Number(centavos);
 }
 
 const FORMATO_ENTEROS = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });

@@ -21,6 +21,8 @@ export interface EntornoMcp {
   env: Env;
   /** `"MÉTODO /ruta?consulta"` de cada llamada a la app, en orden. */
   llamadas: string[];
+  /** Cuerpo JSON (ya interpretado) de la llamada `"MÉTODO /ruta?consulta"`; la última si se repitió. */
+  cuerpo(llamada: string): unknown;
 }
 
 let llave: Promise<string> | undefined;
@@ -38,18 +40,22 @@ export const json = (cuerpo: unknown, estado = 200) => () =>
 export async function entornoMcp(rutas: Rutas, rechazar: string[] = []): Promise<EntornoMcp> {
   const { env } = entornoDePrueba(rechazar);
   const llamadas: string[] = [];
+  const cuerpos = new Map<string, unknown>();
   env.LLAVE_PRIVADA_INTERNA = await llavePrivada();
   env.APP = {
     fetch: async (entrada: RequestInfo, init?: RequestInit) => {
       const peticion = new Request(entrada, init);
       const url = new URL(peticion.url);
-      llamadas.push(`${peticion.method} ${url.pathname}${url.search}`);
+      const llamada = `${peticion.method} ${url.pathname}${url.search}`;
+      llamadas.push(llamada);
+      const texto = await peticion.clone().text();
+      if (texto) cuerpos.set(llamada, JSON.parse(texto));
       const responder = rutas[`${peticion.method} ${url.pathname}`];
       if (!responder) return Response.json({ detail: "No encontrado" }, { status: 404 });
       return responder(peticion);
     },
   } as unknown as Fetcher;
-  return { env, llamadas };
+  return { env, llamadas, cuerpo: (llamada) => cuerpos.get(llamada) };
 }
 
 const META = {

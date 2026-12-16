@@ -43,6 +43,10 @@ URL_LLAVES = (
     or f"{EMISOR_TOKENS}/.well-known/jwks.json"
 )
 
+# Llave pública Ed25519 (JWK en JSON) con la que se verifica el token interno del MCP.
+# No es secreta; vacía, ninguna petición del MCP se acepta.
+LLAVE_PUBLICA_MCP = os.environ.get("FINANZAS_LLAVE_PUBLICA_MCP", "").strip()
+
 # Cadena de conexión de la aplicación a Postgres (obligatoria; se exige al crear el
 # motor, no al importar) y la de migraciones, que usa un rol con privilegios de esquema.
 URL_BASE_DATOS = os.environ.get("FINANZAS_URL_BASE_DATOS", "")

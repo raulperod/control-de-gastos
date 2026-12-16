@@ -1,0 +1,112 @@
+"""Verificación del token interno que firma el servidor MCP."""
+
+from __future__ import annotations
+
+import json
+import time
+from uuid import UUID
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from app.identidad_mcp import (
+    PERMISOS_MCP,
+    IdentidadMcp,
+    TokenMcpInvalido,
+    verificar_token_mcp,
+)
+
+UUID_A = UUID("aaaaaaaa-1111-4111-8111-bbbbbbbbbbbb")
+
+LLAVE_PRIVADA = Ed25519PrivateKey.generate()
+LLAVE_AJENA = Ed25519PrivateKey.generate()
+
+
+def _jwk_publica(llave: Ed25519PrivateKey) -> str:
+    return jwt.algorithms.OKPAlgorithm.to_jwk(llave.public_key())
+
+
+LLAVE_PUBLICA = _jwk_publica(LLAVE_PRIVADA)
+LLAVE_PUBLICA_CRUDA = LLAVE_PRIVADA.public_key().public_bytes(
+    Encoding.Raw, PublicFormat.Raw
+)
+
+
+def firmar(
+    *, quitar: tuple[str, ...] = (), encabezado=None, llave=LLAVE_PRIVADA,
+    algoritmo="EdDSA", **cambios
+) -> str:
+    ahora = int(time.time())
+    cuerpo = {
+        "iss": "gastos-mcp",
+        "aud": "gastos-api",
+        "sub": str(UUID_A),
+        "permisos": ["gastos:leer"],
+        "grant": "grant-ejemplo",
+        "cliente": "cliente-ejemplo",
+        "herramienta": "listar_gastos",
+        "iat": ahora,
+        "exp": ahora + 60,
+    }
+    cuerpo.update(cambios)
+    for campo in quitar:
+        cuerpo.pop(campo)
+    cabecera = {"typ": "gastos-mcp+jwt"}
+    cabecera.update(encabezado or {})
+    return jwt.encode(cuerpo, llave, algorithm=algoritmo, headers=cabecera)
+
+
+def test_token_valido_devuelve_la_identidad():
+    identidad = verificar_token_mcp(firmar(), llave_publica=LLAVE_PUBLICA)
+    assert isinstance(identidad, IdentidadMcp)
+    assert identidad.usuario == UUID_A
+    assert identidad.permisos == frozenset({"gastos:leer"})
+    assert identidad.grant == "grant-ejemplo"
+    assert identidad.cliente == "cliente-ejemplo"
+    assert identidad.herramienta == "listar_gastos"
+
+
+def test_permisos_conocidos():
+    assert PERMISOS_MCP == {"gastos:leer", "gastos:escribir", "gastos:borrar"}
+
+
+def test_margen_de_reloj():
+    token = firmar(exp=int(time.time()) - 9)
+    assert verificar_token_mcp(token, llave_publica=LLAVE_PUBLICA).usuario == UUID_A
+
+
+CASOS = {
+    "vencido": (lambda: firmar(exp=int(time.time()) - 11), LLAVE_PUBLICA),
+    "iss distinto": (lambda: firmar(iss="otro"), LLAVE_PUBLICA),
+    "aud authenticated": (lambda: firmar(aud="authenticated"), LLAVE_PUBLICA),
+    "alg HS256": (
+        lambda: jwt.encode(
+            {"iss": "gastos-mcp", "aud": "gastos-api", "sub": str(UUID_A),
+             "permisos": ["gastos:leer"], "grant": "g", "iat": int(time.time()),
+             "exp": int(time.time()) + 60},
+            LLAVE_PUBLICA_CRUDA, algorithm="HS256", headers={"typ": "gastos-mcp+jwt"},
+        ),
+        LLAVE_PUBLICA,
+    ),
+    "alg ES256": (
+        lambda: firmar(llave=ec.generate_private_key(ec.SECP256R1()), algoritmo="ES256"),
+        LLAVE_PUBLICA,
+    ),
+    "typ distinto": (lambda: firmar(encabezado={"typ": "JWT"}), LLAVE_PUBLICA),
+    "otra llave": (lambda: firmar(llave=LLAVE_AJENA), LLAVE_PUBLICA),
+    "sub en mayusculas": (lambda: firmar(sub=str(UUID_A).upper()), LLAVE_PUBLICA),
+    "permiso desconocido": (lambda: firmar(permisos=["gastos:leer", "root"]), LLAVE_PUBLICA),
+    "permisos vacios": (lambda: firmar(permisos=[]), LLAVE_PUBLICA),
+    "sin grant": (lambda: firmar(quitar=("grant",)), LLAVE_PUBLICA),
+    "llave publica vacia": (lambda: firmar(), ""),
+}
+
+
+@pytest.mark.parametrize("nombre", list(CASOS))
+def test_rechaza(nombre):
+    construir, llave_publica = CASOS[nombre]
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(construir(), llave_publica=llave_publica)

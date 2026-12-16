@@ -53,6 +53,7 @@ interface Montaje {
   dependencias: Dependencias;
   llamadasAssets: Request[];
   llamadasContenedor: Request[];
+  llamadasMcp: Request[];
   llamadasLlaves: number;
 }
 
@@ -63,9 +64,10 @@ function montar(
     respuestaContenedor?: () => Response | Promise<Response>;
     llaves?: JWTVerifyGetKey;
     llaveMcp?: string;
+    interno?: string;
   } = {},
 ): Montaje {
-  const montaje = { llamadasAssets: [], llamadasContenedor: [], llamadasLlaves: 0 } as unknown as Montaje;
+  const montaje = { llamadasAssets: [], llamadasContenedor: [], llamadasMcp: [], llamadasLlaves: 0 } as unknown as Montaje;
   const llaves = opciones.llaves ?? llavesLocales;
   montaje.entorno = {
     ASSETS: {
@@ -78,6 +80,13 @@ function montar(
     FINANZAS_SUPABASE_URL: opciones.urlSupabase ?? URL_SUPABASE,
     FINANZAS_URL_BASE_DATOS: opciones.urlBaseDatos ?? "postgresql://ficticia",
     FINANZAS_LLAVE_PUBLICA_MCP: opciones.llaveMcp ?? llaveMcpPublica,
+    MCP: {
+      fetch: async (peticion: Request) => {
+        montaje.llamadasMcp.push(peticion);
+        return new Response(JSON.stringify({ conexiones: [] }), { headers: { "Content-Type": "application/json" } });
+      },
+    } as unknown as Fetcher,
+    MCP_INTERNO: opciones.interno ?? "secreto-ficticio",
   };
   montaje.dependencias = {
     llaves: ((cabecera, token) => {
@@ -386,6 +395,55 @@ describe("atender", () => {
       const respuesta = await atenderCon(m, conToken(await firmar()));
       expect(respuesta.status).toBe(200);
       expect(m.llamadasContenedor).toHaveLength(1);
+    });
+  });
+
+  describe("rutas de conexiones", () => {
+    it("sin sesión dan 401 y no llaman al MCP ni al contenedor", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, new Request("https://app.test/api/conexiones"));
+      expect(respuesta.status).toBe(401);
+      expect(m.llamadasMcp).toHaveLength(0);
+      expect(m.llamadasContenedor).toHaveLength(0);
+    });
+
+    it("con sesión se resuelven por el binding sin tocar el contenedor", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, conToken(await firmar(), "/api/conexiones"));
+      expect(respuesta.status).toBe(200);
+      expect(await respuesta.json()).toEqual({ conexiones: [] });
+      expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
+      expect(m.llamadasMcp).toHaveLength(1);
+      expect(new URL(m.llamadasMcp[0].url).searchParams.get("usuario_id")).toBe(USUARIO);
+      expect(m.llamadasContenedor).toHaveLength(0);
+    });
+
+    it("sin MCP_INTERNO dan 503 sin llamar al MCP", async () => {
+      const m = montar();
+      delete m.entorno.MCP_INTERNO;
+      const respuesta = await atenderCon(m, conToken(await firmar(), "/api/conexiones"));
+      expect(respuesta.status).toBe(503);
+      expect(m.llamadasMcp).toHaveLength(0);
+    });
+
+    it("la actividad sigue al contenedor", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, conToken(await firmar(), "/api/conexiones/actividad"));
+      expect(respuesta.status).toBe(200);
+      expect(m.llamadasMcp).toHaveLength(0);
+      expect(m.llamadasContenedor).toHaveLength(1);
+    });
+
+    it("un token del MCP no administra conexiones", async () => {
+      const m = montar();
+      const peticion = new Request("https://app.test/api/conexiones/g1", {
+        method: "DELETE",
+        headers: { "X-Gastos-Mcp": await firmarMcp() },
+      });
+      const respuesta = await atenderCon(m, peticion);
+      expect(respuesta.status).toBe(403);
+      expect(m.llamadasMcp).toHaveLength(0);
+      expect(m.llamadasContenedor).toHaveLength(0);
     });
   });
 });

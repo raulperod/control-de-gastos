@@ -24,12 +24,30 @@ const ERRORES_DE_TOKEN = [
   errors.JOSENotSupported,
 ];
 
+export interface MetodoDeAcceso {
+  method: string;
+  timestamp: number;
+}
+
 export type ResultadoSesion =
-  | { tipo: "valida"; usuario: string }
+  | { tipo: "valida"; usuario: string; amr: MetodoDeAcceso[] }
   | { tipo: "sin_token" }
   | { tipo: "invalida" }
   | { tipo: "sin_segundo_paso" }
   | { tipo: "sin_llaves" };
+
+// Supabase pone en `amr` cada método con el que se autenticó la sesión y cuándo; lo que no
+// tenga esa forma no sirve como prueba de nada y se descarta.
+function metodosDe(amr: unknown): MetodoDeAcceso[] {
+  if (!Array.isArray(amr)) return [];
+  return amr.flatMap((elemento: unknown) => {
+    if (typeof elemento !== "object" || elemento === null) return [];
+    const { method, timestamp } = elemento as Record<string, unknown>;
+    return typeof method === "string" && typeof timestamp === "number" && Number.isFinite(timestamp)
+      ? [{ method, timestamp }]
+      : [];
+  });
+}
 
 export function tokenDe(autorizacion: string | null): string | null {
   if (autorizacion === null) return null;
@@ -78,7 +96,7 @@ export async function verificarSesion(
     if (typeof usuario !== "string" || !UUID_CANONICO.test(usuario)) {
       return { tipo: "invalida" };
     }
-    return { tipo: "valida", usuario };
+    return { tipo: "valida", usuario, amr: metodosDe(payload.amr) };
   } catch (error) {
     if (ERRORES_DE_TOKEN.some((clase) => error instanceof clase)) return { tipo: "invalida" };
     return { tipo: "sin_llaves" };

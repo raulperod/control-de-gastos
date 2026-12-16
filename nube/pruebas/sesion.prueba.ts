@@ -22,6 +22,7 @@ async function firmar(
     exp?: number;
     anonimo?: unknown;
     aal?: unknown;
+    amr?: unknown;
   } = {},
 ): Promise<string> {
   const ahora = Math.floor(Date.now() / 1000);
@@ -30,6 +31,7 @@ async function firmar(
   const reclamos: Record<string, unknown> = {};
   if (opciones.anonimo !== undefined) reclamos.is_anonymous = opciones.anonimo;
   if (aal !== null) reclamos.aal = aal;
+  if (opciones.amr !== undefined) reclamos.amr = opciones.amr;
   const jwt = new SignJWT(reclamos)
     .setProtectedHeader(kid === null ? { alg: "ES256" } : { alg: "ES256", kid })
     .setIssuer(opciones.emisor ?? EMISOR)
@@ -65,7 +67,24 @@ describe("tokenDe", () => {
 describe("verificarSesion", () => {
   it("acepta un token válido y devuelve el usuario", async () => {
     const resultado = await verificarSesion(conBearer(await firmar()), llaves, EMISOR);
-    expect(resultado).toEqual({ tipo: "valida", usuario: USUARIO });
+    expect(resultado).toEqual({ tipo: "valida", usuario: USUARIO, amr: [] });
+  });
+
+  it("devuelve amr con sus métodos y marcas de tiempo", async () => {
+    const amr = [
+      { method: "password", timestamp: 1_800_000_000 },
+      { method: "totp", timestamp: 1_800_000_100 },
+    ];
+    const resultado = await verificarSesion(conBearer(await firmar({ amr })), llaves, EMISOR);
+    expect(resultado).toEqual({ tipo: "valida", usuario: USUARIO, amr });
+  });
+
+  it.each([
+    ["no es arreglo", "totp"],
+    ["elementos mal formados", [{ method: "totp" }, "x", null, { method: 1, timestamp: 2 }]],
+  ])("descarta un amr que %s", async (_n, amr) => {
+    const resultado = await verificarSesion(conBearer(await firmar({ amr })), llaves, EMISOR);
+    expect(resultado).toEqual({ tipo: "valida", usuario: USUARIO, amr: [] });
   });
 
   it("rechaza un token de usuario anónimo", async () => {
@@ -75,7 +94,11 @@ describe("verificarSesion", () => {
 
   it.each([false, undefined])("acepta is_anonymous %j", async (anonimo) => {
     const token = await firmar({ anonimo });
-    expect(await verificarSesion(conBearer(token), llaves, EMISOR)).toEqual({ tipo: "valida", usuario: USUARIO });
+    expect(await verificarSesion(conBearer(token), llaves, EMISOR)).toEqual({
+      tipo: "valida",
+      usuario: USUARIO,
+      amr: [],
+    });
   });
 
   it.each([
@@ -90,7 +113,11 @@ describe("verificarSesion", () => {
 
   it("acepta un token aal2", async () => {
     const token = await firmar({ aal: "aal2" });
-    expect(await verificarSesion(conBearer(token), llaves, EMISOR)).toEqual({ tipo: "valida", usuario: USUARIO });
+    expect(await verificarSesion(conBearer(token), llaves, EMISOR)).toEqual({
+      tipo: "valida",
+      usuario: USUARIO,
+      amr: [],
+    });
   });
 
   it("sin encabezado es sin_token", async () => {

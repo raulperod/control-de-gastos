@@ -1,5 +1,6 @@
 import { getContainer } from "@cloudflare/containers";
 import type { JWTVerifyGetKey } from "jose";
+import { atenderConexiones } from "./conexiones";
 import { ContenedorApi } from "./contenedor";
 import { conEncabezadosDeSeguridad } from "./encabezados";
 import { verificarTokenMcp } from "./identidadMcp";
@@ -15,6 +16,9 @@ export interface Entorno {
   FINANZAS_URL_BASE_DATOS: string;
   FINANZAS_URL_LLAVES?: string;
   FINANZAS_LLAVE_PUBLICA_MCP?: string;
+  // Service Binding al Worker gastos-mcp y el secreto que lo autentica; sin ellos las rutas de conexiones dan 503.
+  MCP?: Fetcher;
+  MCP_INTERNO?: string;
 }
 
 export interface Dependencias {
@@ -26,6 +30,7 @@ const MENSAJE_SIN_SESION = "Inicia sesión para continuar.";
 const MENSAJE_SESION_VENCIDA = "Tu sesión expiró. Inicia sesión de nuevo.";
 const MENSAJE_SIN_SEGUNDO_PASO = "Falta la verificación en dos pasos.";
 const MENSAJE_CONEXION_INVALIDA = "La conexión ya no es válida.";
+const MENSAJE_SOLO_DESDE_LA_APP = "Esta acción solo se puede hacer desde la aplicación.";
 const MENSAJE_SIN_LLAVES = "No se pudo verificar tu sesión. Intenta de nuevo en un momento.";
 const MENSAJE_SIN_SERVIDOR = "El servidor no respondió. Intenta de nuevo en un momento.";
 
@@ -92,8 +97,17 @@ export async function atender(
     case "sin_llaves":
       return deApi(error(503, MENSAJE_SIN_LLAVES));
     case "mcp":
-    case "valida":
+      // Una conexión de un agente no administra conexiones: eso es de la persona, con su sesión.
+      if (ruta === "/api/conexiones" || ruta.startsWith("/api/conexiones/")) {
+        if (ruta !== "/api/conexiones/actividad") return deApi(error(403, MENSAJE_SOLO_DESDE_LA_APP));
+      }
       break;
+    case "valida": {
+      // Se resuelve entre los Workers y no despierta al contenedor.
+      const conexiones = await atenderConexiones(peticion, entorno, sesion);
+      if (conexiones !== null) return deApi(conexiones);
+      break;
+    }
   }
 
   // La librería usa este encabezado para elegir el puerto; con otro, el contenedor

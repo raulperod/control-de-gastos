@@ -26,6 +26,8 @@
     "bindings": [{ "name": "CONTENEDOR", "class_name": "ContenedorApi" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContenedorApi"] }],
+  // Worker del servidor MCP. El secreto MCP_INTERNO (wrangler secret put) no va en este archivo.
+  "services": [{ "binding": "MCP", "service": "gastos-mcp" }],
   "limits": { "cpu_ms": 50 },
   "observability": { "enabled": false },
   "vars": {

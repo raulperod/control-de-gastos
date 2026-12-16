@@ -7,7 +7,9 @@
 // `wrangler secret put LLAVE_PRIVADA_INTERNA` de `gastos-mcp`: no se escribe en archivo ni en pantalla.
 //
 // Para ensayar sin tocar Cloudflare: `--destino <ejecutable> [argumentos...]` manda la privada a ese
-// comando en vez de a Wrangler. Todo lo que sigue a `--destino` es el comando.
+// comando en vez de a Wrangler. Todo lo que sigue a `--destino` es el comando. Exige además la
+// variable `FINANZAS_ENSAYO_LLAVE=1`, para que un `--destino` pegado por error en la publicación real
+// no desvíe la llave de producción.
 import { spawn } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -21,6 +23,10 @@ const posicionDestino = argumentos.indexOf("--destino");
 const destino = posicionDestino === -1 ? null : argumentos.slice(posicionDestino + 1);
 if (destino !== null && destino.length === 0) {
   console.error("Error: --destino necesita un comando.");
+  process.exit(2);
+}
+if (destino !== null && process.env.FINANZAS_ENSAYO_LLAVE !== "1") {
+  console.error("Error: --destino solo sirve para ensayar; fija FINANZAS_ENSAYO_LLAVE=1 para usarlo.");
   process.exit(2);
 }
 

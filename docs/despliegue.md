@@ -94,9 +94,12 @@ El archivo no se versiona. Se crea a mano; `nube\.dev.vars.example` es la planti
 Para ensayar `gastos-mcp` contra la app local (Windows, con el contenedor aparte del paso 3).
 Las llaves y el secreto son de usar y tirar y viven solo en los `.dev.vars`, que git ignora.
 
-1. **Par de llaves local.** La privada va directo a `nube-mcp\.dev.vars`; la pública se imprime:
+1. **Par de llaves local.** La privada va directo a `nube-mcp\.dev.vars`; la pública se imprime.
+   `--destino` solo funciona con `FINANZAS_ENSAYO_LLAVE=1` en el entorno; sin ella el script se
+   niega, para que un `--destino` pegado por error en la publicación real no desvíe la llave:
 
    ```bat
+   set FINANZAS_ENSAYO_LLAVE=1
    node scripts\generar_llave_mcp.mjs --destino node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>require('fs').appendFileSync('nube-mcp/.dev.vars','LLAVE_PRIVADA_INTERNA='+d.trim()+'\n'))"
    ```
 

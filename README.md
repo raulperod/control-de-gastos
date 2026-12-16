@@ -206,6 +206,7 @@ CONTROL_GASTOS\
 │   └── Dockerfile           Imagen del contenedor
 ├── frontend\src\            Interfaz (React + TypeScript)
 ├── nube\                    Worker de Cloudflare, sus pruebas y scripts de medición
+├── nube-mcp\                Worker `gastos-mcp`: servidor MCP con OAuth para conectar una IA
 ├── supabase\                Configuración y plantillas de correo del Supabase local
 ├── scripts\                 Publicación, migración de datos, restauración y utilidades
 │                            (también instalar.bat y run.bat de la versión local)
@@ -255,6 +256,10 @@ uso están en [docs/despliegue.md](docs/despliegue.md).
 El contenedor cobra por horas encendido y Cloudflare no ofrece tope de gasto, así que
 la configuración tiene reglas fijas (tamaño, apagado a los 3 minutos, una sola
 instancia, registros apagados). Están en `CLAUDE.md`; no las cambies sin revisarlas.
+
+`scripts\desplegar.py` publica además `gastos-mcp`, el servidor MCP (`nube-mcp\`) para conectar
+una IA a tus finanzas. Cómo se usa está en [docs/mcp.md](docs/mcp.md) y cómo se monta en la
+sección «MCP» de [docs/despliegue.md](docs/despliegue.md).
 
 ---
 

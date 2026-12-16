@@ -24,10 +24,12 @@ NOMBRES = [
     "Pruebas del backend",
     "Pruebas del frontend",
     "Pruebas de nube",
+    "Pruebas de nube-mcp",
     "Compilación del frontend",
     "Encabezados de seguridad",
     "Migraciones de la base",
     "Despliegue del Worker",
+    "Despliegue de gastos-mcp",
 ]
 
 
@@ -71,12 +73,13 @@ def test_el_orden_de_los_pasos_es_fijo(raiz, entorno):
 def test_npm_y_npx_se_invocan_con_el_nombre_de_windows(raiz, entorno):
     lista = desplegar.pasos(raiz, entorno)
     assert lista[1].comando[0] in ("npm", "npm.cmd")
-    assert lista[6].comando[0] in ("npx", "npx.cmd")
-    assert lista[3].comando[-2:] == ["--mode", entorno]
+    assert lista[7].comando[0] in ("npx", "npx.cmd")
+    assert lista[8].comando[0] in ("npx", "npx.cmd")
+    assert lista[4].comando[-2:] == ["--mode", entorno]
 
 
 def test_encabezados_reciben_la_url_del_archivo(raiz, entorno):
-    assert desplegar.pasos(raiz, entorno)[4].entorno_extra == {"VITE_SUPABASE_URL": URL_SUPABASE}
+    assert desplegar.pasos(raiz, entorno)[5].entorno_extra == {"VITE_SUPABASE_URL": URL_SUPABASE}
 
 
 def test_un_fallo_detiene_los_pasos_siguientes(raiz, entorno, capsys):
@@ -90,7 +93,7 @@ def test_un_fallo_detiene_los_pasos_siguientes(raiz, entorno, capsys):
 def test_todo_en_verde_devuelve_cero(raiz, entorno):
     llamados: list = []
     assert desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(0, llamados)) == 0
-    assert len(llamados) == 7
+    assert len(llamados) == 9
 
 
 def test_sin_la_variable_de_migraciones_se_niega(raiz, entorno, variable, monkeypatch):
@@ -169,7 +172,7 @@ def test_produccion_con_arbol_limpio_y_rama_valida_corre(tmp_path, monkeypatch, 
     monkeypatch.setattr(desplegar, "salida_de_git", _git_falso("", rama))
     monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
     assert desplegar.main(["--entorno", "produccion"]) == 0
-    assert len(llamados) == 7
+    assert len(llamados) == 9
 
 
 def test_ensayo_no_pide_candados_de_git(tmp_path, monkeypatch):
@@ -189,6 +192,21 @@ def test_produccion_usa_su_archivo_de_wrangler_y_su_env():
     assert (ensayo.wrangler, ensayo.variable_migraciones) == ("wrangler.jsonc", "FINANZAS_URL_MIGRACIONES_ENSAYO")
 
 
+def test_gastos_mcp_se_prueba_despues_de_nube_y_se_despliega_despues_de_la_app(raiz, entorno):
+    nombres = [p.nombre for p in desplegar.pasos(raiz, entorno)]
+    assert nombres.index("Pruebas de nube-mcp") == nombres.index("Pruebas de nube") + 1
+    assert nombres.index("Despliegue de gastos-mcp") == nombres.index("Despliegue del Worker") + 1
+
+
+def test_gastos_mcp_se_despliega_con_su_wrangler_de_produccion(raiz, entorno):
+    lista = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}
+    paso = lista["Despliegue de gastos-mcp"]
+    assert paso.cwd == raiz / "nube-mcp"
+    assert paso.comando[1:] == ["wrangler", "deploy", "-c", "wrangler.produccion.jsonc"]
+    assert lista["Pruebas de nube-mcp"].cwd == raiz / "nube-mcp"
+    assert lista["Pruebas de nube-mcp"].comando[1:] == ["run", "pruebas"]
+
+
 def test_el_despliegue_usa_el_wrangler_del_entorno(raiz, entorno):
     comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
     assert comando[comando.index("-c") + 1] == desplegar.ENTORNOS[entorno].wrangler
@@ -203,7 +221,7 @@ def test_una_variable_de_migraciones_ajena_no_sirve(raiz, entorno, monkeypatch):
 
 
 def test_la_salida_nunca_contiene_la_contrasena(raiz, entorno, capsys):
-    desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(6, []))
+    desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(7, []))
     salida = capsys.readouterr()
     assert CONTRASENA not in salida.out + salida.err
 
@@ -267,8 +285,8 @@ def test_las_conexiones_del_shell_no_llegan_a_pasos_que_no_las_piden(raiz, entor
     monkeypatch.setenv("FINANZAS_URL_MIGRACIONES", "postgresql://shell:x@db.otro.ejemplo/postgres")
     monkeypatch.setenv("FINANZAS_URL_BASE_DATOS", "postgresql://shell:y@db.otro.ejemplo/postgres")
     entornos = _entornos_por_paso(raiz, entorno)
-    for nombre in ("Pruebas del frontend", "Pruebas de nube", "Compilación del frontend",
-                   "Encabezados de seguridad", "Despliegue del Worker"):
+    for nombre in ("Pruebas del frontend", "Pruebas de nube", "Pruebas de nube-mcp", "Compilación del frontend",
+                   "Encabezados de seguridad", "Despliegue del Worker", "Despliegue de gastos-mcp"):
         assert "FINANZAS_URL_MIGRACIONES" not in entornos[nombre], nombre
         assert "FINANZAS_URL_BASE_DATOS" not in entornos[nombre], nombre
     local = desplegar.ENTORNO_PRUEBAS_LOCAL

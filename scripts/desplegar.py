@@ -154,10 +154,12 @@ def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
     python_backend = raiz / "backend" / ".venv" / "Scripts" / "python.exe"
     python = str(python_backend) if python_backend.exists() else sys.executable
     backend, frontend, nube = raiz / "backend", raiz / "frontend", raiz / "nube"
+    nube_mcp = raiz / "nube-mcp"
     return [
         Paso("Pruebas del backend", [python, "-m", "pytest", "-q"], backend, dict(ENTORNO_PRUEBAS_LOCAL)),
         Paso("Pruebas del frontend", [NPM, "run", "pruebas"], frontend),
         Paso("Pruebas de nube", [NPM, "run", "pruebas"], nube),
+        Paso("Pruebas de nube-mcp", [NPM, "run", "pruebas"], nube_mcp),
         Paso("Compilación del frontend", [NPM, "run", "build", "--", "--mode", entorno.modo], frontend),
         Paso(
             "Encabezados de seguridad",
@@ -175,6 +177,12 @@ def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
             "Despliegue del Worker",
             [NPX, "wrangler", "deploy", "-c", entorno.wrangler, "--var", f"FINANZAS_SUPABASE_URL:{url_supabase}"],
             nube,
+        ),
+        # Va después de la app: el Worker de la app lo enlaza por Service Binding y el MCP llama a la app.
+        Paso(
+            "Despliegue de gastos-mcp",
+            [NPX, "wrangler", "deploy", "-c", "wrangler.produccion.jsonc"],
+            nube_mcp,
         ),
     ]
 

@@ -100,6 +100,10 @@ obligatorias, y quien las cambie debe revisar `docs/despliegue.md`:
    despliegue de ensayo se borra al terminar de validar.
 8. `limits.cpu_ms = 50` en el Worker.
 9. Revisión mensual del uso en los paneles de Cloudflare y de Supabase.
+10. `gastos-mcp` (el servidor MCP, `nube-mcp/`) no tiene contenedor: `limits.cpu_ms = 50`,
+    `observability.enabled = false`, `workers_dev = false` y `preview_urls = false`. Solo las
+    llamadas a herramientas despiertan el contenedor de la app; conectar, autorizar y renovar no.
+    Sin consultas periódicas ni caché de respuestas. Pasos del dueño en `docs/despliegue.md`.
 
 No se guardan respuestas de la API en la caché de Cloudflare: son datos de cada persona.
 

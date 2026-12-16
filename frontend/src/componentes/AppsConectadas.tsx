@@ -230,16 +230,17 @@ function ConectarUnaIA() {
       <details className="rounded-lg bg-control px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">En Claude</summary>
         <ol className="mt-2 grid list-decimal gap-1 pl-5 text-suave">
-          <li>Abre Ajustes → Conectores y elige «Agregar conector personalizado».</li>
-          <li>Escribe un nombre, por ejemplo «Control de gastos», y pega la dirección.</li>
+          <li>Abre Customize → Connectors, pulsa «+ Add» y luego «Add custom connector».</li>
+          <li>Escribe un nombre, por ejemplo «Control de gastos», pega la dirección y pulsa «Continue».</li>
+          <li>Elige OAuth como método de acceso y pulsa «Add» y luego «Connect».</li>
           <li>Se abrirá esta página para autorizar. Revisa los permisos y escribe tu código.</li>
         </ol>
       </details>
       <details className="rounded-lg bg-control px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">En otras apps</summary>
         <ol className="mt-2 grid list-decimal gap-1 pl-5 text-suave">
-          <li>Busca la opción para agregar un servidor MCP remoto.</li>
-          <li>Pega la dirección. La app descubre sola cómo autorizarse.</li>
+          <li>Busca la opción para agregar un servidor MCP remoto (tipo Streamable HTTP).</li>
+          <li>Pega la dirección y elige OAuth. La app descubre sola cómo autorizarse.</li>
           <li>Autoriza el acceso en la página que se abra y revisa a dónde vuelve.</li>
         </ol>
       </details>

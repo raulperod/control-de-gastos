@@ -953,6 +953,93 @@ el teléfono o la app:
 3. **Entra de nuevo.** La aplicación pide dar de alta una app autenticadora, como la primera
    vez. Sus datos no se tocan.
 
+## MCP: conectar una IA (`gastos-mcp`)
+
+El servidor MCP es un Worker aparte, `gastos-mcp`, en `https://mcp-gastos.raulperod.com/mcp`
+(guía de uso en [mcp.md](mcp.md); diseño en
+`docs/superpowers/specs/2026-12-15-mcp-control-de-gastos-design.md`). No tiene contenedor: cada
+herramienta firma un token interno de 60 s y llama al Worker `control-gastos` por Service Binding.
+`scripts\desplegar.py` corre sus pruebas y lo publica **después** de la app, con
+`nube-mcp\wrangler.produccion.jsonc`.
+
+Secretos y valores (ninguno va en el repositorio, el frontend ni el chat):
+
+| Nombre | Dónde | Qué es |
+|---|---|---|
+| `OAUTH_KV` | `nube-mcp\wrangler.produccion.jsonc` (`kv_namespaces`) | Clientes, grants y solicitudes de autorización. El id sustituye a `PENDIENTE-id-del-KV-OAUTH_KV` |
+| `MCP_INTERNO` | secreto de `control-gastos` y de `gastos-mcp` | Secreto compartido del Service Binding (`X-Gastos-Interno`); sin él `/interno/*` responde 404. Mismo valor en los dos |
+| `LLAVE_PRIVADA_INTERNA` | secreto de `gastos-mcp` | JWK privada Ed25519 con la que se firma el token interno |
+| `FINANZAS_LLAVE_PUBLICA_MCP` | `vars` de `nube\wrangler.produccion.jsonc` | JWK pública. No es secreta; el Worker de la app la pasa al contenedor. Vacía, todo token interno da 401 |
+
+### Pasos del dueño, una sola vez
+
+Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
+
+1. **Crear el KV.** En `nube-mcp`:
+
+   ```bat
+   cd nube-mcp
+   npx wrangler kv namespace create OAUTH_KV -c wrangler.produccion.jsonc
+   ```
+
+   Copia el `id` que imprime y pégalo en `kv_namespaces` de
+   `nube-mcp\wrangler.produccion.jsonc`, en lugar de `PENDIENTE-id-del-KV-OAUTH_KV`. Haz commit
+   (el id no es secreto).
+2. **Primera publicación de `gastos-mcp`, a mano.** `control-gastos` lo enlaza por Service Binding
+   y `wrangler secret put` necesita que el Worker exista:
+
+   ```bat
+   cd nube-mcp
+   npx wrangler deploy -c wrangler.produccion.jsonc
+   ```
+
+   Aún sin secretos no atiende nada útil: las rutas internas responden 404 y `/mcp` pide token.
+3. **Generar el par de llaves.** El script imprime solo la JWK **pública** y entrega la privada por
+   tubería a `wrangler secret put LLAVE_PRIVADA_INTERNA`, sin archivo ni pantalla:
+
+   ```bat
+   node scripts\generar_llave_mcp.mjs
+   ```
+
+   Si Wrangler falla, el script avisa y no debes usar la pública que imprima. Guarda la pública en
+   un lugar temporal; no la privada, que no existe fuera de Cloudflare.
+4. **`MCP_INTERNO` en los dos Workers**, con el mismo valor y sin verlo:
+
+   ```bat
+   node -e "const {execSync:e}=require('child_process');const s=require('crypto').randomBytes(32).toString('hex');for(const d of ['nube','nube-mcp'])e('npx wrangler secret put MCP_INTERNO -c wrangler.produccion.jsonc',{cwd:d,input:s,stdio:['pipe','inherit','inherit']})"
+   ```
+5. **La JWK pública en `vars`.** Pégala como valor de `FINANZAS_LLAVE_PUBLICA_MCP` en
+   `nube\wrangler.produccion.jsonc` (entre comillas, el JSON escapado) y haz commit. El contenedor la
+   recibe de ese Worker; `gastos-mcp` no la necesita.
+6. **Publicar la app y el MCP juntos:**
+
+   ```bat
+   backend\.venv\Scripts\python.exe scripts\desplegar.py --entorno produccion
+   ```
+7. **Comprobar Access.** `mcp-gastos.raulperod.com` **no** debe estar detrás de Cloudflare Access (lo
+   llaman las apps de IA desde internet); `gastos.raulperod.com/conectar` **sí**:
+
+   ```bat
+   curl -s -o NUL -w "%{http_code}\n" https://mcp-gastos.raulperod.com/.well-known/oauth-protected-resource/mcp
+   curl -s -o NUL -w "%{http_code} %{redirect_url}\n" https://gastos.raulperod.com/conectar
+   curl -s -i -X POST https://mcp-gastos.raulperod.com/mcp
+   ```
+
+   La primera debe dar `200`, la segunda `302` hacia `cloudflareaccess.com` y la tercera `401` con
+   `WWW-Authenticate`. Si la primera da `302`, Access cubre el dominio del MCP: ninguna IA podrá
+   conectarse; revisa la aplicación de Access en Zero Trust.
+8. **Conectar Claude** con [mcp.md](mcp.md) y probar con una lectura (`gasto_del_mes`).
+
+Para rotar las llaves se repite el paso 3 y el 5 y se vuelve a publicar; las conexiones existentes
+siguen valiendo porque la llave solo firma el token interno de 60 s.
+
+### Costos y revisión
+
+`gastos-mcp` cumple la regla 8: sin contenedor, `limits.cpu_ms = 50`, `observability.enabled = false`,
+`workers_dev = false`, `preview_urls = false`. Solo las llamadas a herramientas despiertan el
+contenedor de la app. En la revisión mensual agrega **Workers & Pages > gastos-mcp > Metrics** y el
+uso del KV.
+
 ## Revisión mensual del uso
 
 Cloudflare no ofrece alerta de gasto para Workers ni para Containers, así que la

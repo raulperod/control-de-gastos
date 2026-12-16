@@ -219,6 +219,8 @@ registro y su respuesta dice qué se borró («Se borró el gasto «Supermercado
   `"1,234.56"`). Se rechazan negativos, más de dos decimales, notación científica y cualquier otra
   forma. La conversión a centavos enteros vive en `nube-mcp/src/moneda.ts`, sin flotantes. Las
   respuestas traen `*_centavos` y el texto `$1,234.56` (`Intl.NumberFormat("es-MX")`).
+  La única excepción es `ajustar_saldo`: acepta saldos negativos a propósito (un débito
+  sobregirado) con `saldoACentavos` de `moneda.ts`; ese valor es un saldo, no un monto.
 - **Fechas**: `AAAA-MM-DD`, como texto. Sin fecha, el backend usa el «hoy» de `America/Mexico_City`.
   Las respuestas muestran `dd/mm/aaaa`.
 - **Nombres en vez de ids**: tarjeta, cuenta, crédito, meta, plantilla y etiqueta se aceptan por

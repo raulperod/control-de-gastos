@@ -15,8 +15,10 @@ De ahí sale la única copia de la URL de Supabase: el despliegue la pasa al Wor
 
 ``gastos-mcp`` (``nube-mcp``) solo se publica con ``produccion``; ``ensayo`` no lo toca.
 
-``produccion`` se niega, antes de construir o publicar nada, si hay cambios sin commit
-o si la rama no es ``nube`` ni ``master``.
+``produccion`` se niega, antes de construir o publicar nada, si hay cambios sin commit,
+si la rama no es ``nube`` ni ``master``, si ``nube-mcp/wrangler.produccion.jsonc`` aún
+dice ``PENDIENTE`` (el id del KV) o si ``FINANZAS_LLAVE_PUBLICA_MCP`` está vacía en
+``nube/wrangler.produccion.jsonc``.
 
 La cadena de conexión nunca se imprime y solo la recibe el paso de ``alembic``. La
 suite del backend corre con las variables de Supabase local, no con las del entorno:
@@ -27,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -151,6 +154,32 @@ def comprobar_candados(entorno: Entorno, raiz: Path) -> None:
         )
 
 
+_LLAVE_PUBLICA_MCP = re.compile(r'"FINANZAS_LLAVE_PUBLICA_MCP"\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
+def comprobar_configuracion_mcp(entorno: Entorno, raiz: Path) -> None:
+    """Sin el KV creado ni la llave pública, gastos-mcp no funcionaría: mejor no publicar nada."""
+    if not entorno.publica_mcp:
+        return
+    mcp = raiz / "nube-mcp" / "wrangler.produccion.jsonc"
+    app = raiz / "nube" / "wrangler.produccion.jsonc"
+    try:
+        texto_mcp = mcp.read_text(encoding="utf-8")
+        texto_app = app.read_text(encoding="utf-8")
+    except OSError:
+        raise ErrorDelScript("No se pudieron leer los archivos de Wrangler de producción.") from None
+    if "PENDIENTE" in texto_mcp:
+        raise ErrorDelScript(
+            "nube-mcp/wrangler.produccion.jsonc aún dice PENDIENTE: crea el KV OAUTH_KV y pega su id."
+        )
+    encontrada = _LLAVE_PUBLICA_MCP.search(texto_app)
+    if encontrada is None or not encontrada.group(1).strip():
+        raise ErrorDelScript(
+            "FINANZAS_LLAVE_PUBLICA_MCP está vacía en nube/wrangler.produccion.jsonc: "
+            "pega la JWK pública del servidor MCP."
+        )
+
+
 def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
     entorno = ENTORNOS[nombre_entorno]
     url_migraciones = leer_url_migraciones(entorno)
@@ -231,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     nombre = analizador.parse_args(argv).entorno
     try:
         comprobar_candados(ENTORNOS[nombre], RAIZ)
+        comprobar_configuracion_mcp(ENTORNOS[nombre], RAIZ)
         lista = pasos(RAIZ, nombre)
     except ErrorDelScript as error:
         print(f"Error: {error}", file=sys.stderr)

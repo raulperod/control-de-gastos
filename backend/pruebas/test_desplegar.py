@@ -37,6 +37,32 @@ def _nombres_esperados(entorno):
     return NOMBRES if entorno == "produccion" else NOMBRES[:-1]
 
 
+def _indice(nombre: str) -> int:
+    """Posición del paso en la lista, desde su nombre y no desde un número fijo."""
+    return NOMBRES.index(nombre)
+
+
+LLAVE_PUBLICA_FICTICIA = '{\\"kty\\":\\"OKP\\",\\"crv\\":\\"Ed25519\\",\\"x\\":\\"ficticia\\"}'
+
+
+def _escribir_wrangler(raiz: Path, *, id_kv: str = "0123456789abcdef0123456789abcdef", llave: str | None = None):
+    """Los dos archivos de Wrangler de producción que revisa la guarda, en forma JSONC."""
+    llave = LLAVE_PUBLICA_FICTICIA if llave is None else llave
+    (raiz / "nube-mcp").mkdir(exist_ok=True)
+    (raiz / "nube").mkdir(exist_ok=True)
+    (raiz / "nube-mcp" / "wrangler.produccion.jsonc").write_text(
+        '{\n  // Antes del primer despliegue el dueño pega aquí su id.\n'
+        f'  "kv_namespaces": [{{ "binding": "OAUTH_KV", "id": "{id_kv}" }}]\n}}\n',
+        encoding="utf-8",
+    )
+    (raiz / "nube" / "wrangler.produccion.jsonc").write_text(
+        '{\n  "vars": {\n    "FINANZAS_SUPABASE_URL": "",\n'
+        '    // JWK pública Ed25519 del servidor MCP.\n'
+        f'    "FINANZAS_LLAVE_PUBLICA_MCP": "{llave}"\n  }}\n}}\n',
+        encoding="utf-8",
+    )
+
+
 @pytest.fixture(params=["ensayo", "produccion"])
 def entorno(request):
     return request.param
@@ -54,6 +80,7 @@ def _preparar(tmp_path, monkeypatch, nombre):
         encoding="utf-8",
     )
     monkeypatch.setenv(desplegar.ENTORNOS[nombre].variable_migraciones, URL_ENSAYO)
+    _escribir_wrangler(tmp_path)
     return tmp_path
 
 
@@ -76,22 +103,24 @@ def test_el_orden_de_los_pasos_es_fijo(raiz, entorno):
 
 def test_npm_y_npx_se_invocan_con_el_nombre_de_windows(raiz, entorno):
     lista = desplegar.pasos(raiz, entorno)
-    assert lista[1].comando[0] in ("npm", "npm.cmd")
-    assert lista[7].comando[0] in ("npx", "npx.cmd")
+    assert lista[_indice("Pruebas del frontend")].comando[0] in ("npm", "npm.cmd")
+    assert lista[_indice("Despliegue del Worker")].comando[0] in ("npx", "npx.cmd")
     if entorno == "produccion":
-        assert lista[8].comando[0] in ("npx", "npx.cmd")
-    assert lista[4].comando[-2:] == ["--mode", entorno]
+        assert lista[_indice("Despliegue de gastos-mcp")].comando[0] in ("npx", "npx.cmd")
+    assert lista[_indice("Compilación del frontend")].comando[-2:] == ["--mode", entorno]
 
 
 def test_encabezados_reciben_la_url_del_archivo(raiz, entorno):
-    assert desplegar.pasos(raiz, entorno)[5].entorno_extra == {"VITE_SUPABASE_URL": URL_SUPABASE}
+    paso = desplegar.pasos(raiz, entorno)[_indice("Encabezados de seguridad")]
+    assert paso.entorno_extra == {"VITE_SUPABASE_URL": URL_SUPABASE}
 
 
 def test_un_fallo_detiene_los_pasos_siguientes(raiz, entorno, capsys):
     llamados: list = []
-    codigo = desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(3, llamados))
+    numero = _indice("Pruebas de nube") + 1
+    codigo = desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(numero, llamados))
     assert codigo != 0
-    assert len(llamados) == 3
+    assert len(llamados) == numero
     assert "Pruebas de nube" in capsys.readouterr().out
 
 
@@ -132,6 +161,8 @@ def test_main_no_corre_nada_si_se_niega(entorno, variable, monkeypatch, capsys):
     monkeypatch.delenv(variable, raising=False)
     monkeypatch.setattr(desplegar.subprocess, "run", lambda *a, **k: pytest.fail("corrió algo"))
     monkeypatch.setattr(desplegar, "salida_de_git", lambda *a: "" if a[1] == "status" else "nube")
+    # Esta prueba mira la variable de migraciones; la guarda de gastos-mcp tiene las suyas.
+    monkeypatch.setattr(desplegar, "comprobar_configuracion_mcp", lambda *a: None)
     assert desplegar.main(["--entorno", entorno]) == 1
     assert variable in capsys.readouterr().err
 
@@ -177,7 +208,7 @@ def test_produccion_con_arbol_limpio_y_rama_valida_corre(tmp_path, monkeypatch, 
     monkeypatch.setattr(desplegar, "salida_de_git", _git_falso("", rama))
     monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
     assert desplegar.main(["--entorno", "produccion"]) == 0
-    assert len(llamados) == 9
+    assert len(llamados) == len(NOMBRES)
 
 
 def test_ensayo_no_pide_candados_de_git(tmp_path, monkeypatch):
@@ -192,7 +223,7 @@ def test_ensayo_no_publica_gastos_mcp_y_lo_dice(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "ensayo"))
     monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
     assert desplegar.main(["--entorno", "ensayo"]) == 0
-    assert len(llamados) == 8
+    assert len(llamados) == len(_nombres_esperados("ensayo"))
     assert all("wrangler.produccion.jsonc" not in " ".join(c) for c in llamados)
     assert "gastos-mcp solo se publica en producción" in capsys.readouterr().out
 
@@ -238,7 +269,8 @@ def test_una_variable_de_migraciones_ajena_no_sirve(raiz, entorno, monkeypatch):
 
 
 def test_la_salida_nunca_contiene_la_contrasena(raiz, entorno, capsys):
-    desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(7, []))
+    numero = _indice("Migraciones de la base") + 1
+    desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(numero, []))
     salida = capsys.readouterr()
     assert CONTRASENA not in salida.out + salida.err
 
@@ -329,3 +361,49 @@ def test_el_archivo_debe_traer_las_dos_llaves_de_vite(raiz, entorno, faltante, f
     assert faltante in str(error.value)
     assert "llave-ficticia" not in str(error.value)
     assert URL_SUPABASE not in str(error.value)
+
+
+def _main_de_produccion(tmp_path, monkeypatch):
+    llamados: list = []
+    monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "produccion"))
+    monkeypatch.setattr(desplegar, "salida_de_git", _git_falso("", "master"))
+    monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
+    return llamados
+
+
+def test_produccion_se_niega_si_el_kv_de_gastos_mcp_sigue_pendiente(tmp_path, monkeypatch, capsys):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    _escribir_wrangler(tmp_path, id_kv="PENDIENTE-id-del-KV-OAUTH_KV")
+    assert desplegar.main(["--entorno", "produccion"]) == 1
+    assert llamados == []
+    assert "PENDIENTE" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("llave", ["", "   "])
+def test_produccion_se_niega_sin_la_llave_publica_del_mcp(tmp_path, monkeypatch, capsys, llave):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    _escribir_wrangler(tmp_path, llave=llave)
+    assert desplegar.main(["--entorno", "produccion"]) == 1
+    assert llamados == []
+    assert "FINANZAS_LLAVE_PUBLICA_MCP" in capsys.readouterr().err
+
+
+def test_produccion_se_niega_si_falta_la_llave_publica_en_el_archivo(tmp_path, monkeypatch, capsys):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    (tmp_path / "nube" / "wrangler.produccion.jsonc").write_text('{ "vars": {} }\n', encoding="utf-8")
+    assert desplegar.main(["--entorno", "produccion"]) == 1
+    assert llamados == []
+    assert "FINANZAS_LLAVE_PUBLICA_MCP" in capsys.readouterr().err
+
+
+def test_produccion_con_kv_y_llave_publica_corre(tmp_path, monkeypatch):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    assert desplegar.main(["--entorno", "produccion"]) == 0
+    assert len(llamados) == len(NOMBRES)
+
+
+def test_ensayo_no_revisa_la_configuracion_de_produccion(tmp_path, monkeypatch):
+    monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "ensayo"))
+    _escribir_wrangler(tmp_path, id_kv="PENDIENTE", llave="")
+    monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, []))
+    assert desplegar.main(["--entorno", "ensayo"]) == 0

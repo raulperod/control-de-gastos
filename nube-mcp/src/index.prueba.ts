@@ -263,6 +263,25 @@ describe("/interno/*", () => {
     }
   });
 
+  it("con CF-Connecting-IP (llegó por internet, no por el Service Binding) → 404 aun con el secreto", async () => {
+    const { env } = entornoDePrueba();
+    const cliente = await registrar(env);
+    const { solicitud } = await autorizar(env, cliente);
+    const peticiones = [
+      interno(`/interno/solicitud?id=${solicitud}`),
+      interno(`/interno/conexiones?usuario_id=${USUARIO}`),
+      interno("/interno/decidir", { cuerpo: { solicitud, usuario_id: USUARIO, permisos: [], aceptar: false } }),
+      interno("/interno/revocar", { cuerpo: { grant_id: "g", usuario_id: USUARIO } }),
+    ];
+    for (const peticion of peticiones) {
+      peticion.headers.set("CF-Connecting-IP", "203.0.113.7");
+      const r = await pedir(env, peticion);
+      expect(r.status, peticion.url).toBe(404);
+    }
+    // La solicitud sigue viva: la decisión que llegó por internet no la consumió.
+    expect((await pedir(env, interno(`/interno/solicitud?id=${solicitud}`))).status).toBe(200);
+  });
+
   it("sin MCP_INTERNO configurado → 404 aun con el encabezado", async () => {
     const { env } = entornoDePrueba();
     delete (env as { MCP_INTERNO?: string }).MCP_INTERNO;

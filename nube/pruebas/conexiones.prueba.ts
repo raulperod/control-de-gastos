@@ -139,6 +139,36 @@ describe("solicitud pendiente", () => {
   });
 });
 
+describe("petición al binding", () => {
+  it("lleva encabezados nuevos: nada de la petición entrante (IP, sesión, cookies)", async () => {
+    const entrante = new Request("https://app.test/api/conexiones/solicitudes/abc/aceptar", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "CF-Connecting-IP": "203.0.113.7",
+        "X-Forwarded-For": "203.0.113.7",
+        Authorization: "Bearer token-de-sesion",
+        Cookie: "a=b",
+        "X-Gastos-Interno": "inyectado",
+      },
+      body: JSON.stringify({ permisos: ["gastos:leer"] }),
+    });
+    await atenderConexiones(entrante, entornoCon(), conTotp(1), AHORA_MS);
+    expect(llamadas).toHaveLength(1);
+    const nombres = [...llamadas[0].headers.keys()].sort();
+    expect(nombres).toEqual(["content-type", "x-gastos-interno"]);
+    expect(llamadas[0].headers.get("X-Gastos-Interno")).toBe(SECRETO);
+  });
+
+  it("un GET tampoco copia la IP ni la sesión", async () => {
+    const entrante = new Request("https://app.test/api/conexiones", {
+      headers: { "CF-Connecting-IP": "203.0.113.7", Authorization: "Bearer t" },
+    });
+    await atenderConexiones(entrante, entornoCon(), conTotp(1), AHORA_MS);
+    expect([...llamadas[0].headers.keys()]).toEqual(["x-gastos-interno"]);
+  });
+});
+
 describe("sin secreto interno o sin binding", () => {
   it.each([
     ["sin secreto", entornoCon({ interno: undefined })],

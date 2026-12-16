@@ -58,8 +58,13 @@ export async function anotarUso(env: Env, usuario: string, grant: string): Promi
   await env.OAUTH_KV.put(llave, instante(ahora), { expirationTtl: VIGENCIA_USO_S });
 }
 
-/** Atiende `/interno/*` tras comprobar el secreto. */
+/**
+ * Atiende `/interno/*` tras comprobar el secreto. Cloudflare pone `CF-Connecting-IP` en toda
+ * petición que llega de internet y no en las del Service Binding (`control-gastos` arma la suya con
+ * encabezados nuevos): con ese encabezado, la ruta no existe aunque traiga el secreto.
+ */
 export async function atenderInterno(request: Request, env: Env): Promise<Response> {
+  if (request.headers.has("CF-Connecting-IP")) return noEncontrado();
   if (!(await secretoValido(request.headers.get(ENCABEZADO_INTERNO), env.MCP_INTERNO))) return noEncontrado();
   const url = new URL(request.url);
   const rutas: Record<string, [string, () => Promise<Response>]> = {

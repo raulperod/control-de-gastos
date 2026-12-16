@@ -892,3 +892,38 @@ export interface Configuracion {
   /** Retención sobre el capital ahorrado, en puntos base anuales. 50 = 0.50 %. */
   tasa_isr_ahorro_bps: number;
 }
+
+// ------------------------------------------------------------- apps conectadas
+
+export type PermisoConexion = "gastos:leer" | "gastos:escribir" | "gastos:borrar";
+
+/** Lo que una app pide al conectarse; `vence_en` es un instante con zona. */
+export interface SolicitudConexion {
+  id: string;
+  cliente: { nombre: string; redirect_uri: string };
+  permisos: string[];
+  vence_en: string;
+}
+
+/** A dónde vuelve el navegador tras aceptar o rechazar: la da el Worker, nunca se arma aquí. */
+export interface DecisionConexion {
+  redireccion: string;
+}
+
+export interface Conexion {
+  grant_id: string;
+  cliente: string;
+  permisos: PermisoConexion[];
+  creada_en: string;
+  ultimo_uso: string | null;
+}
+
+/** Una escritura o un borrado que hizo una app conectada; no guarda montos ni textos. */
+export interface ActividadMcp {
+  creada_en: string;
+  cliente: string;
+  herramienta: string;
+  metodo: "POST" | "PUT" | "DELETE";
+  tipo: string;
+  registro_id: number | null;
+}

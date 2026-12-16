@@ -23,6 +23,7 @@ import { MarcaConNombre } from "./componentes/comunes/MarcaAplicacion";
 import { RutaProtegida } from "./componentes/comunes/RutaProtegida";
 import Ajustes from "./paginas/Ajustes";
 import CodigoVerificacion from "./paginas/CodigoVerificacion";
+import Conectar from "./paginas/Conectar";
 import ConfigurarVerificacion from "./paginas/ConfigurarVerificacion";
 import Creditos from "./paginas/Creditos";
 import Cuentas from "./paginas/Cuentas";
@@ -52,6 +53,7 @@ import {
 import { GRUPOS_DE_SECCIONES, SECCIONES } from "./utilidades/secciones";
 
 const NOMBRE_APLICACION = "Control de Gastos";
+const RUTA_CONECTAR = "/conectar";
 const ID_CONTENIDO = "contenido";
 
 const PANTALLAS_DE_SESION: Record<string, string> = {
@@ -63,6 +65,7 @@ const PANTALLAS_DE_SESION: Record<string, string> = {
 /** El nombre de la pantalla para la pestaña del navegador. */
 function nombreDePantalla(ruta: string): string | undefined {
   if (ruta.startsWith("/tarjetas/")) return "Tarjeta";
+  if (ruta === RUTA_CONECTAR) return "Conectar una app";
   if (ruta in PANTALLAS_DE_SESION) return PANTALLAS_DE_SESION[ruta];
   return SECCIONES.find((seccion) => seccion.ruta === ruta)?.texto;
 }
@@ -215,6 +218,15 @@ export default function App() {
       <Route path={RUTA_INICIAR_SESION} element={<IniciarSesion />} />
       <Route path={RUTA_RECUPERAR_CONTRASENA} element={<RecuperarContrasena />} />
       <Route path={RUTA_DEFINIR_CONTRASENA} element={<DefinirContrasena />} />
+      {/* Sin el menú: se llega desde otra app y solo hay una decisión que tomar. */}
+      <Route
+        path={RUTA_CONECTAR}
+        element={
+          <RutaProtegida>
+            <Conectar />
+          </RutaProtegida>
+        }
+      />
       <Route
         element={
           <RutaProtegida>

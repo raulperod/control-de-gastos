@@ -62,6 +62,7 @@ vi.mock("./paginas/Proyeccion", () => pantalla("Proyección"));
 vi.mock("./paginas/Presupuestos", () => pantalla("Presupuestos"));
 vi.mock("./paginas/Metas", () => pantalla("Metas de ahorro"));
 vi.mock("./paginas/Ajustes", () => pantalla("Ajustes"));
+vi.mock("./paginas/Conectar", () => pantalla("Conectar una app"));
 
 // Una sesión ya abierta: estas pruebas son de lo que pasa dentro de la
 // aplicación. La entrada y la salida se prueban en `sesion/PantallasSesion`.
@@ -147,6 +148,16 @@ describe("al cambiar de pantalla", () => {
   it("al abrir la aplicación no mueve el foco", () => {
     abrirEn("/gastos");
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("la pantalla para conectar una app", () => {
+  it("se abre sin el menú, con su nombre en la pestaña", () => {
+    abrirEn("/conectar?solicitud=sol1");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Conectar una app" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Gastos" })).toBeNull();
+    expect(document.title).toBe("Conectar una app · Control de Gastos");
   });
 });
 

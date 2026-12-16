@@ -102,6 +102,19 @@ CASOS = {
     "permisos vacios": (lambda: firmar(permisos=[]), LLAVE_PUBLICA),
     "sin grant": (lambda: firmar(quitar=("grant",)), LLAVE_PUBLICA),
     "llave publica vacia": (lambda: firmar(), ""),
+    "vigencia de 71 s": (
+        lambda: firmar(iat=int(time.time()), exp=int(time.time()) + 71), LLAVE_PUBLICA
+    ),
+    "sin cliente": (lambda: firmar(quitar=("cliente",)), LLAVE_PUBLICA),
+    "cliente vacio": (lambda: firmar(cliente=""), LLAVE_PUBLICA),
+    "cliente no es texto": (lambda: firmar(cliente=7), LLAVE_PUBLICA),
+    "sin herramienta": (lambda: firmar(quitar=("herramienta",)), LLAVE_PUBLICA),
+    "herramienta vacia": (lambda: firmar(herramienta=""), LLAVE_PUBLICA),
+    "herramienta no es texto": (lambda: firmar(herramienta=["x"]), LLAVE_PUBLICA),
+    "sin exp": (lambda: firmar(quitar=("exp",)), LLAVE_PUBLICA),
+    "sin iat": (lambda: firmar(quitar=("iat",)), LLAVE_PUBLICA),
+    "no es un JWT": (lambda: "esto-no-es-un-jwt", LLAVE_PUBLICA),
+    "tres partes sin sentido": (lambda: "a.b.c", LLAVE_PUBLICA),
 }
 
 
@@ -110,3 +123,9 @@ def test_rechaza(nombre):
     construir, llave_publica = CASOS[nombre]
     with pytest.raises(TokenMcpInvalido):
         verificar_token_mcp(construir(), llave_publica=llave_publica)
+
+
+def test_vigencia_de_70_segundos_es_el_limite():
+    ahora = int(time.time())
+    token = firmar(iat=ahora, exp=ahora + 70)
+    assert verificar_token_mcp(token, llave_publica=LLAVE_PUBLICA).usuario == UUID_A

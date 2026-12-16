@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from .. import config
 from ..base_datos import sesion_de
+from ..identidad_mcp import TokenMcpInvalido, verificar_token_mcp
+from ..permisos_mcp import RUTAS_MCP, permiso_para
 from ..sesion import (
     LLAVES_DEL_PROCESO,
     FaltaSegundoPaso,
@@ -27,6 +29,11 @@ MENSAJE_SIN_SESION = "Inicia sesión para continuar."
 MENSAJE_SESION_VENCIDA = "Tu sesión expiró. Inicia sesión de nuevo."
 MENSAJE_SIN_LLAVES = "No se pudo verificar tu sesión. Intenta de nuevo en un momento."
 MENSAJE_SIN_SEGUNDO_PASO = "Falta la verificación en dos pasos."
+ENCABEZADO_MCP = "X-Gastos-Mcp"
+MENSAJE_CONEXION_INVALIDA = "La conexión ya no es válida."
+MENSAJE_DOS_ENCABEZADOS = MENSAJE_CONEXION_INVALIDA
+MENSAJE_RUTA_NO_DISPONIBLE = "Esta acción no está disponible para apps conectadas."
+_VERBO_DEL_PERMISO = {"gastos:leer": "leer", "gastos:escribir": "escribir", "gastos:borrar": "borrar"}
 
 
 def llaves_de_sesion() -> ProveedorLlaves:
@@ -42,10 +49,46 @@ def _token_de(peticion: Request) -> str | None:
     return token
 
 
+def _plantilla_de_ruta(peticion: Request) -> str | None:
+    ruta = peticion.scope.get("route")
+    return getattr(ruta, "path", None)
+
+
+def usuario_mcp(peticion: Request) -> UUID:
+    """Identifica a una app conectada por su token interno del MCP.
+
+    Verifica el token, acepta solo las rutas de la lista cerrada y exige el permiso
+    del método. Deja la identidad en ``peticion.state.identidad_mcp`` para la bitácora.
+    """
+    if "Authorization" in peticion.headers:
+        # Dos identidades a la vez: no se elige ninguna.
+        raise HTTPException(status_code=401, detail=MENSAJE_DOS_ENCABEZADOS)
+    try:
+        identidad = verificar_token_mcp(
+            peticion.headers.get(ENCABEZADO_MCP, ""), llave_publica=config.LLAVE_PUBLICA_MCP
+        )
+    except TokenMcpInvalido:
+        raise HTTPException(status_code=401, detail=MENSAJE_CONEXION_INVALIDA) from None
+
+    metodo = peticion.method.upper()
+    if (metodo, _plantilla_de_ruta(peticion)) not in RUTAS_MCP:
+        raise HTTPException(status_code=403, detail=MENSAJE_RUTA_NO_DISPONIBLE)
+    permiso = permiso_para(metodo)
+    if permiso not in identidad.permisos:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Esta conexión no tiene permiso para {_VERBO_DEL_PERMISO[permiso]}.",
+        )
+    peticion.state.identidad_mcp = identidad
+    return identidad.usuario
+
+
 def usuario_actual(
     peticion: Request, llaves: ProveedorLlaves = Depends(llaves_de_sesion)
 ) -> UUID:
-    """Identifica a quien hace la petición por su token de acceso de Supabase."""
+    """Identifica a quien hace la petición: app conectada por MCP o sesión de Supabase."""
+    if ENCABEZADO_MCP in peticion.headers:
+        return usuario_mcp(peticion)
     token = _token_de(peticion)
     if token is None:
         raise HTTPException(

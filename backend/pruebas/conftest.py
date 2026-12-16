@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 from uuid import UUID
@@ -27,7 +28,9 @@ os.environ.setdefault(
     "FINANZAS_URL_MIGRACIONES",
     "postgresql+psycopg://postgres:postgres@127.0.0.1:55322/postgres",
 )
+import jwt  # noqa: E402
 import pytest  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from fastapi import HTTPException, Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
@@ -36,13 +39,14 @@ from sqlalchemy.engine import Connection, Engine, make_url  # noqa: E402
 from app import config as configuracion  # noqa: E402
 from app.base_datos import sesion_de  # noqa: E402
 from app.main import aplicacion  # noqa: E402
-from app.rutas.dependencias import usuario_actual  # noqa: E402
+from app.rutas.dependencias import MENSAJE_DOS_ENCABEZADOS, usuario_actual, usuario_mcp  # noqa: E402
 
 UUID_A = UUID("00000000-0000-4000-8000-00000000000a")
 UUID_B = UUID("00000000-0000-4000-8000-00000000000b")
 USUARIOS_DE_PRUEBA = {UUID_A: "a@pruebas.invalid", UUID_B: "b@pruebas.invalid"}
 
 ENCABEZADO_USUARIO = "X-Usuario-Prueba"
+ENCABEZADO_MCP = "X-Gastos-Mcp"
 
 
 def borrar_usuarios_de_prueba(conexion: Connection) -> None:
@@ -214,7 +218,15 @@ def sesion(base_limpia):  # noqa: ARG001
 
 
 def _usuario_del_encabezado(peticion: Request) -> UUID:
-    """Sustituye la verificación del token: el usuario llega en un encabezado."""
+    """Sustituye la verificación del token: el usuario llega en un encabezado.
+
+    Con ``X-Gastos-Mcp`` delega en la dependencia real del MCP, para que A por MCP y B
+    por el encabezado de prueba convivan en la misma prueba.
+    """
+    if ENCABEZADO_MCP in peticion.headers:
+        if "Authorization" in peticion.headers:
+            raise HTTPException(status_code=401, detail=MENSAJE_DOS_ENCABEZADOS)
+        return usuario_mcp(peticion)
     try:
         return UUID(peticion.headers.get(ENCABEZADO_USUARIO))
     except (TypeError, ValueError):
@@ -240,6 +252,50 @@ def cliente(base_limpia) -> TestClient:  # noqa: ARG001
 def cliente_b(base_limpia) -> TestClient:  # noqa: ARG001
     """Cliente HTTP de pruebas, como el usuario B."""
     return _cliente_de(UUID_B)
+
+
+LLAVE_PRIVADA_MCP = Ed25519PrivateKey.generate()
+
+
+def firmar_token_mcp(permisos: set[str], usuario: UUID, **cambios) -> str:
+    """Token interno del MCP firmado con la llave de prueba."""
+    ahora = int(time.time())
+    cuerpo = {
+        "iss": "gastos-mcp",
+        "aud": "gastos-api",
+        "sub": str(usuario),
+        "permisos": sorted(permisos),
+        "grant": "grant-ejemplo",
+        "cliente": "Cliente Ejemplo",
+        "herramienta": "herramienta_ejemplo",
+        "iat": ahora,
+        "exp": ahora + 60,
+    }
+    cuerpo.update(cambios)
+    return jwt.encode(
+        cuerpo, LLAVE_PRIVADA_MCP, algorithm="EdDSA", headers={"typ": "gastos-mcp+jwt"}
+    )
+
+
+@pytest.fixture
+def cliente_mcp(base_limpia, monkeypatch):  # noqa: ARG001
+    """Fábrica de clientes que llegan como app conectada por el MCP.
+
+    No quita la sustitución de ``usuario_actual``: esta delega en ``usuario_mcp`` cuando
+    llega ``X-Gastos-Mcp``. Solo fija la llave pública con la que se verifica.
+    """
+    monkeypatch.setattr(
+        configuracion,
+        "LLAVE_PUBLICA_MCP",
+        jwt.algorithms.OKPAlgorithm.to_jwk(LLAVE_PRIVADA_MCP.public_key()),
+    )
+
+    def crear(permisos: set[str], usuario: UUID = UUID_A) -> TestClient:
+        return TestClient(
+            aplicacion, headers={ENCABEZADO_MCP: firmar_token_mcp(permisos, usuario)}
+        )
+
+    return crear
 
 
 @pytest.fixture

@@ -18,6 +18,7 @@ TIPO = "gastos-mcp+jwt"
 EMISOR = "gastos-mcp"
 AUDIENCIA = "gastos-api"
 MARGEN_SEGUNDOS = 10
+VIGENCIA_SEGUNDOS = 60
 PERMISOS_MCP = frozenset({"gastos:leer", "gastos:escribir", "gastos:borrar"})
 
 
@@ -64,6 +65,15 @@ def verificar_token_mcp(token: str, *, llave_publica: str) -> IdentidadMcp:
         # al algoritmo.
         raise TokenMcpInvalido from None
 
+    # Un token con vigencia larga no lo firmó este MCP, aunque la firma sea válida.
+    vigencia = datos["exp"] - datos["iat"]
+    if (
+        isinstance(datos["exp"], bool)
+        or isinstance(datos["iat"], bool)
+        or vigencia > VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS
+    ):
+        raise TokenMcpInvalido
+
     sub = _texto(datos, "sub")
     try:
         usuario = UUID(sub)
@@ -86,6 +96,6 @@ def verificar_token_mcp(token: str, *, llave_publica: str) -> IdentidadMcp:
         usuario=usuario,
         permisos=frozenset(permisos),
         grant=_texto(datos, "grant"),
-        cliente=datos["cliente"] if isinstance(datos.get("cliente"), str) else "",
-        herramienta=datos["herramienta"] if isinstance(datos.get("herramienta"), str) else "",
+        cliente=_texto(datos, "cliente"),
+        herramienta=_texto(datos, "herramienta"),
     )

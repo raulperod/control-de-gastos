@@ -271,6 +271,31 @@ describe("Conectar una app", () => {
     expect(navegarFuera).not.toHaveBeenCalled();
   });
 
+  it.each(["aceptar", "rechazar"] as const)(
+    "tras %s hacia otro destino queda en un estado final con «Ir al Panel»: la solicitud ya se consumió",
+    async (accion) => {
+      const otro = { redireccion: "https://atacante.ejemplo.test/volver?code=abc" };
+      aceptar.mockResolvedValue(otro);
+      rechazar.mockResolvedValue(otro);
+      montar();
+      await screen.findByText("Asistente Ejemplo");
+
+      if (accion === "aceptar") {
+        await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+        await usuario.type(campoCodigo(), "123456");
+      } else {
+        await usuario.click(screen.getByRole("button", { name: "Rechazar" }));
+      }
+
+      const alerta = await screen.findByRole("alert");
+      expect(alerta.textContent).toMatch(/dirección distinta/);
+      expect(screen.getByRole("link", { name: "Ir al Panel" }).getAttribute("href")).toBe("/");
+      expect(screen.queryByRole("button", { name: /Continuar|Confirmar y aceptar|Rechazar/ })).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(navegarFuera).not.toHaveBeenCalled();
+    },
+  );
+
   it("tras aceptar no se puede volver a enviar: un solo aceptar aunque el formulario se envíe de nuevo", async () => {
     montar();
     await screen.findByText("Asistente Ejemplo");

@@ -39,20 +39,23 @@ import {
 } from "../utilidades/conexiones";
 import { formatearMarcaMexico } from "../utilidades/fechas";
 
-type Salida = "vencida" | "invalida";
+type Salida = "vencida" | "invalida" | "otro_destino";
 
 const TEXTO_SALIDA: Record<Salida, { prefijo: string; texto: string }> = {
   vencida: { prefijo: "Solicitud vencida:", texto: "vuelve a conectar desde tu app." },
   invalida: { prefijo: "Enlace inválido:", texto: "abre la conexión desde tu app." },
+  // La decisión ya se registró y la solicitud no se puede repetir: no se vuelve al formulario.
+  otro_destino: {
+    prefijo: "No se abrió la app:",
+    texto:
+      "devolvió una dirección distinta de la que se mostraba aquí y no se siguió por seguridad. Vuelve a conectar desde tu app.",
+  },
 };
 
 const AVISO_DESTINO: Record<Exclude<SeguridadDestino, "segura">, string> = {
   app_local: "Esta dirección abre una app instalada en tu equipo, no una página web.",
   sin_cifrar: "Esta dirección no usa conexión segura (https): el código viajaría sin cifrar.",
 };
-
-const MENSAJE_OTRO_DESTINO =
-  "La app devolvió una dirección distinta de la que se muestra aquí. No se abrió por seguridad; vuelve a conectar desde tu app.";
 
 /** Lo que se dice si, pasado un momento, la app no se abrió y la pestaña sigue aquí. */
 const TEXTO_YA_DECIDIDO = {
@@ -156,7 +159,7 @@ function Formulario({
   const [ocupado, setOcupado] = useState(false);
   const [saliendo, setSaliendo] = useState<"aceptada" | "rechazada" | null>(null);
   const [sinAbrir, setSinAbrir] = useState(false);
-  const [vencida, setVencida] = useState(false);
+  const [final, setFinal] = useState<Exclude<Salida, "invalida"> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const enCurso = useRef(false);
@@ -172,7 +175,7 @@ function Formulario({
     return () => clearTimeout(temporizador);
   }, [saliendo, esperaAvisoSalida]);
 
-  if (vencida) return <SinSolicitud salida="vencida" />;
+  if (final) return <SinSolicitud salida={final} />;
 
   function alternar(permiso: PermisoConexion) {
     setMarcados((actuales) => {
@@ -191,14 +194,14 @@ function Formulario({
       const { redireccion } = await accion();
       // El Worker arma la redirección; aun así, solo se sigue al destino que la persona vio.
       if (!mismoDestino(redireccion, solicitud.cliente.redirect_uri)) {
-        setError(MENSAJE_OTRO_DESTINO);
-        return false;
+        setFinal("otro_destino");
+        return true;
       }
       setSaliendo(resultado);
       navegarFuera(redireccion);
       return true;
     } catch (fallo) {
-      if (esVencida(fallo)) setVencida(true);
+      if (esVencida(fallo)) setFinal("vencida");
       else setError(fallo instanceof Error ? fallo.message : "No se pudo completar. Intenta de nuevo.");
       return false;
     }

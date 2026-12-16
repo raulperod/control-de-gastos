@@ -108,16 +108,23 @@ export function crearServidor(env: Env, props: PropsMcp, grant: string, desenlac
   return servidor;
 }
 
-/** `id` de la petición JSON-RPC (para el error del 429), o null. */
-async function idDePeticion(request: Request): Promise<string | number | null> {
-  if (request.method !== "POST") return null;
+/** El cuerpo JSON de un POST (sin consumir la petición), o `undefined` si no hay o no es JSON. */
+async function cuerpoDePeticion(request: Request): Promise<unknown> {
+  if (request.method !== "POST") return undefined;
   try {
-    const id = ((await request.clone().json()) as { id?: unknown }).id;
-    return typeof id === "string" || typeof id === "number" ? id : null;
+    return await request.clone().json();
   } catch {
-    return null;
+    return undefined;
   }
 }
+
+/** `id` de la petición JSON-RPC (para el error del 429), o null. */
+function idDe(cuerpo: unknown): string | number | null {
+  const id = (cuerpo as { id?: unknown } | null | undefined)?.id;
+  return typeof id === "string" || typeof id === "number" ? id : null;
+}
+
+const MENSAJE_LOTE = "No se aceptan lotes: manda un mensaje JSON-RPC por petición.";
 
 /** Los encabezados CORS de `respuesta` (para conservarlos al cambiar el estado). */
 function encabezadosCors(respuesta: Response): Headers {
@@ -146,7 +153,15 @@ export async function atenderMcp(request: Request, env: Env, ctx: ExecutionConte
   const grant = grantDelToken(request.headers.get("Authorization"));
   if (!grant) return respuesta401(env);
   const desenlace: Desenlace = {};
-  const id = await idDePeticion(request);
+  const cuerpoJson = await cuerpoDePeticion(request);
+  // El modo de clientes de 2025 ejecuta lotes: un 429 a mitad ocultaría las escrituras ya hechas.
+  if (Array.isArray(cuerpoJson)) {
+    return Response.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: MENSAJE_LOTE } },
+      { status: 400 },
+    );
+  }
+  const id = idDe(cuerpoJson);
   const manejador = createMcpHandler(() => crearServidor(env, props, grant, desenlace), {
     route: "/mcp",
     legacy: "stateless",

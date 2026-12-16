@@ -73,13 +73,14 @@ TABLAS_DE_RESTAURACION: tuple[str, ...] = (
     *TABLAS_EN_ORDEN[: TABLAS_EN_ORDEN.index("creditos") + 1],
     "abonos_credito",
     *TABLAS_EN_ORDEN[TABLAS_EN_ORDEN.index("creditos") + 1 :],
+    "bitacora_mcp",
 )
 
 # Las únicas tablas que un respaldo puede no traer: nacieron después del primer
 # respaldo de la versión en línea, así que uno anterior a su migración no las tiene.
 # Si falta cualquier otra, el respaldo está incompleto y restaurar se niega antes de
 # borrar nada: vaciaría esa tabla en silencio.
-TABLAS_POSTERIORES_AL_PRIMER_RESPALDO = frozenset({"abonos_credito"})
+TABLAS_POSTERIORES_AL_PRIMER_RESPALDO = frozenset({"abonos_credito", "bitacora_mcp"})
 
 TAMANO_DE_LOTE = 500
 TIPOS_ENTEROS = ("bigint", "integer", "smallint")

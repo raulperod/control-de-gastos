@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import config, medicion
 from .rutas import (
     ahorro,
+    conexiones,
     cuentas,
     creditos,
     etiquetas,
@@ -75,6 +76,7 @@ for router in (
     planeacion.router_presupuestos,
     planeacion.router_metas,
     sistema.router,
+    conexiones.router,
 ):
     aplicacion.include_router(router)
 

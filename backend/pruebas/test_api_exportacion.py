@@ -204,14 +204,14 @@ def _hay_usuario_id(valor) -> bool:
 
 
 class TestMisDatos:
-    def test_mis_datos_trae_las_20_tablas(self, cliente):
+    def test_mis_datos_trae_las_21_tablas(self, cliente):
         respuesta = _descargar_mis_datos(cliente)
         cuerpo = respuesta.json()
 
         assert "application/json" in respuesta.headers["content-type"]
         assert cuerpo["version"] == 1
         assert set(cuerpo["tablas"]) == set(_tablas_de_la_copia())
-        assert len(cuerpo["tablas"]) == 20
+        assert len(cuerpo["tablas"]) == 21
         assert all(isinstance(filas, list) for filas in cuerpo["tablas"].values())
 
     def test_mis_datos_nombra_el_archivo_con_la_fecha(self, cliente):

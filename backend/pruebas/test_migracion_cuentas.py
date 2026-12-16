@@ -446,7 +446,9 @@ def test_restaurar_respaldo_con_nombres_viejos(respaldo_viejo, cliente):
 def test_cargar_un_respaldo_viejo_lista_sus_cuentas(respaldo_viejo):
     with psycopg.connect(respaldo_viejo) as conexion:
         presentes, faltantes = copia.tablas_del_respaldo(conexion, carga.ErrorDeCarga)
-    assert presentes == copia.TABLAS_DE_RESTAURACION and faltantes == ()
+    # El respaldo viejo es anterior a la bitácora del MCP, que nació en línea.
+    assert faltantes == ("bitacora_mcp",)
+    assert presentes == tuple(t for t in copia.TABLAS_DE_RESTAURACION if t != "bitacora_mcp")
     assert carga._insertar_usuarios_de_relleno(respaldo_viejo) == 0
     resumen = carga.resumir_usuarios(respaldo_viejo)
     assert resumen[UUID_VIEJO_A]["cuentas"] == 2

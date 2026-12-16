@@ -13,6 +13,7 @@ from .ahorro import (
     MovimientoCuenta,
 )
 from .base import Base
+from .bitacora import BitacoraMcp
 from .catalogos import (
     CONFIGURACION_POR_OMISION,
     METODO_CREDITO,
@@ -63,6 +64,7 @@ from .planeacion import (
 
 __all__ = [
     "Base",
+    "BitacoraMcp",
     "Configuracion",
     "CONFIGURACION_POR_OMISION",
     "Etiqueta",

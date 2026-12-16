@@ -116,6 +116,36 @@ def test_los_abonos_de_credito_tienen_rls_y_sus_politicas(conexion):
         assert list(privilegios) == esperados, rol
 
 
+def test_la_bitacora_del_mcp_tiene_rls_y_sus_politicas(conexion):
+    assert conexion.scalar(
+        text(
+            "select relrowsecurity from pg_class "
+            "where relnamespace = 'finanzas'::regnamespace and relname = 'bitacora_mcp'"
+        )
+    ) is True
+    politicas = conexion.scalars(
+        text(
+            "select policyname from pg_policies "
+            "where schemaname = 'finanzas' and tablename = 'bitacora_mcp' "
+            "order by policyname"
+        )
+    ).all()
+    assert list(politicas) == ["dueno", "respaldo_lectura"]
+    for rol, esperados in (
+        ("api_finanzas", ["delete", "insert", "select"]),
+        ("respaldo_finanzas", ["select"]),
+    ):
+        privilegios = conexion.scalars(
+            text(
+                "select lower(privilege_type) from information_schema.role_table_grants "
+                "where table_schema = 'finanzas' and table_name = 'bitacora_mcp' "
+                "and grantee = :rol order by 1"
+            ),
+            {"rol": rol},
+        ).all()
+        assert list(privilegios) == esperados, rol
+
+
 def test_un_abono_rechaza_monto_cero_y_modo_desconocido(conexion, usuario_a):
     credito = conexion.execute(
         text(

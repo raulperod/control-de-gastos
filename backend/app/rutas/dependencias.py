@@ -18,8 +18,10 @@ from ..permisos_mcp import (
     PERMISO_ESCRIBIR,
     PERMISO_LEER,
     RUTAS_MCP,
+    identidad_mcp,
     permiso_para,
 )
+from ..servicios import servicio_bitacora
 from ..sesion import (
     LLAVES_DEL_PROCESO,
     FaltaSegundoPaso,
@@ -122,9 +124,33 @@ def usuario_actual(
         raise HTTPException(status_code=503, detail=MENSAJE_SIN_LLAVES) from None
 
 
-def obtener_sesion(usuario: UUID = Depends(usuario_actual)) -> Iterator[Session]:
-    """Entrega una sesión a nombre del usuario y la cierra al terminar la petición."""
+def _registro_id_de(peticion: Request) -> int | None:
+    """Primer parámetro de ruta que sea un entero; ``None`` si ninguno lo es."""
+    for valor in peticion.path_params.values():
+        texto = str(valor)
+        if texto.isascii() and texto.isdigit() and len(texto) < 10:
+            return int(texto)
+    return None
+
+
+def obtener_sesion(
+    peticion: Request, usuario: UUID = Depends(usuario_actual)
+) -> Iterator[Session]:
+    """Entrega una sesión a nombre del usuario y la cierra al terminar la petición.
+
+    Si la escritura viene de una app conectada, deja anotada la bitácora para que se
+    guarde en la misma transacción.
+    """
     sesion = sesion_de(usuario)
+    identidad = identidad_mcp(peticion)
+    if identidad is not None and peticion.method.upper() != "GET":
+        servicio_bitacora.registrar_al_confirmar(
+            sesion,
+            identidad,
+            peticion.method.upper(),
+            RUTAS_MCP[(peticion.method.upper(), _plantilla_de_ruta(peticion))],
+            _registro_id_de(peticion),
+        )
     try:
         yield sesion
     finally:

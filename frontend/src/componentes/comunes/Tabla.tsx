@@ -8,7 +8,7 @@
  */
 
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export type DireccionOrden = "asc" | "desc";
 
@@ -65,6 +65,37 @@ function EncabezadoOrdenable({
   );
 }
 
+/**
+ * Si el contenedor tiene algo que desplazar. Solo entonces se vuelve una parada del
+ * tabulador: un contenedor enfocable que no se mueve es una parada muda de más.
+ */
+function useHayDesplazamiento() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hay, setHay] = useState(false);
+
+  useEffect(() => {
+    const contenedor = ref.current;
+    if (!contenedor) return;
+    const medir = () =>
+      setHay(
+        contenedor.scrollWidth > contenedor.clientWidth ||
+          contenedor.scrollHeight > contenedor.clientHeight,
+      );
+    medir();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", medir);
+      return () => window.removeEventListener("resize", medir);
+    }
+    // El contenedor cambia con la ventana; la tabla, con las filas que llegan.
+    const observador = new ResizeObserver(medir);
+    observador.observe(contenedor);
+    if (contenedor.firstElementChild) observador.observe(contenedor.firstElementChild);
+    return () => observador.disconnect();
+  }, []);
+
+  return { ref, hay };
+}
+
 export function Tabla({
   columnas,
   children,
@@ -89,7 +120,7 @@ export function Tabla({
   relleno?: string;
   /**
    * Nombre de la tabla para lectores de pantalla (`<caption>` oculto). Con él, el
-   * contenedor con desplazamiento también se puede recorrer con el teclado.
+   * contenedor se puede recorrer con el teclado cuando tiene algo que desplazar.
    */
   titulo?: string;
 }) {
@@ -105,12 +136,13 @@ export function Tabla({
   const claseEncabezado = desplazable ? "material-flotante sticky top-0 z-10" : "";
   const rellenoEfectivo = relleno ?? (desplazable ? "px-3 py-2" : "pb-2");
 
+  const desplazamiento = useHayDesplazamiento();
   const accesible = titulo
-    ? { role: "region", "aria-label": titulo, tabIndex: 0 }
+    ? { role: "region", "aria-label": titulo, ...(desplazamiento.hay ? { tabIndex: 0 } : {}) }
     : {};
 
   return (
-    <div className={envoltorio} {...accesible}>
+    <div ref={desplazamiento.ref} className={envoltorio} {...accesible}>
       {/* El tope de ancho es lo que mantiene legible la fila en un monitor
           ultrapanorámico: sin él, la fecha y el importe acaban en extremos
           opuestos de la pantalla y hay que recorrerla entera para casarlos. */}

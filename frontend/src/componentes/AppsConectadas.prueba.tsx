@@ -218,13 +218,18 @@ describe("Apps conectadas", () => {
     expect(within(filas[0]).getByText("Ref. 42")).toBeTruthy();
   });
 
-  it("el contenedor de la tabla de actividad se puede recorrer con el teclado", async () => {
+  it("el contenedor de la tabla de actividad se puede recorrer con el teclado si se desborda", async () => {
+    // jsdom no hace diseño: se simula una tabla más ancha que la ventana.
+    const ancho = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    const visible = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(320);
     lista.mockResolvedValue([]);
     actividad.mockResolvedValue([FILA]);
     abrir();
 
     const region = await screen.findByRole("region", { name: "Actividad de las apps conectadas" });
     expect(region.getAttribute("tabindex")).toBe("0");
+    ancho.mockRestore();
+    visible.mockRestore();
   });
 
   it("una fila de actividad conserva su nodo cuando llega otra más reciente arriba (clave por id)", async () => {

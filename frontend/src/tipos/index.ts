@@ -900,6 +900,8 @@ export type PermisoConexion = "gastos:leer" | "gastos:escribir" | "gastos:borrar
 /** Lo que una app pide al conectarse; `vence_en` es un instante con zona. */
 export interface SolicitudConexion {
   id: string;
+  /** El identificador con que la app se registró (o la URL de su documento de metadatos). */
+  client_id?: string;
   cliente: { nombre: string; redirect_uri: string };
   permisos: string[];
   vence_en: string;

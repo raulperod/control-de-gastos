@@ -13,6 +13,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type Ref,
 } from "react";
 
 import { useInRouterContext, useLocation } from "react-router-dom";
@@ -80,11 +81,14 @@ export function Panel({
   titulo,
   accion,
   className = "",
+  refTitulo,
 }: {
   children: ReactNode;
   titulo?: string;
   accion?: ReactNode;
   className?: string;
+  /** Para llevar el foco al título, por ejemplo cuando desaparece lo que lo tenía. */
+  refTitulo?: Ref<HTMLHeadingElement>;
 }) {
   const conEncabezado = Boolean(titulo || accion);
   // Tarjeta del estilo agrupado de Apple: blanca sobre el gris de la ventana, sin
@@ -94,7 +98,17 @@ export function Panel({
     <section className={`rounded-xl bg-superficie shadow-tarjeta ${className}`}>
       {conEncabezado && (
         <header className="flex items-center justify-between gap-4 px-5 pt-4">
-          {titulo ? <h2 className="text-base font-semibold">{titulo}</h2> : <span />}
+          {titulo ? (
+            <h2
+              ref={refTitulo}
+              tabIndex={refTitulo ? -1 : undefined}
+              className="text-base font-semibold"
+            >
+              {titulo}
+            </h2>
+          ) : (
+            <span />
+          )}
           {accion}
         </header>
       )}

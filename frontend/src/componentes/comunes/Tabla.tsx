@@ -72,6 +72,7 @@ export function Tabla({
   desplazable = false,
   alturaMaxima = "max-h-80",
   relleno,
+  titulo,
 }: {
   columnas: ColumnaTabla[];
   /** Las `<tr>` del cuerpo. */
@@ -86,6 +87,11 @@ export function Tabla({
    * usan el de por omisión, para que columna y encabezado queden alineados.
    */
   relleno?: string;
+  /**
+   * Nombre de la tabla para lectores de pantalla (`<caption>` oculto). Con él, el
+   * contenedor con desplazamiento también se puede recorrer con el teclado.
+   */
+  titulo?: string;
 }) {
   // `relative` no es de diseño: sin él, los `sr-only` de dentro —el título de la
   // columna de acciones— se posicionan contra un ancestro de fuera del
@@ -99,12 +105,17 @@ export function Tabla({
   const claseEncabezado = desplazable ? "material-flotante sticky top-0 z-10" : "";
   const rellenoEfectivo = relleno ?? (desplazable ? "px-3 py-2" : "pb-2");
 
+  const accesible = titulo
+    ? { role: "region", "aria-label": titulo, tabIndex: 0 }
+    : {};
+
   return (
-    <div className={envoltorio}>
+    <div className={envoltorio} {...accesible}>
       {/* El tope de ancho es lo que mantiene legible la fila en un monitor
           ultrapanorámico: sin él, la fecha y el importe acaban en extremos
           opuestos de la pantalla y hay que recorrerla entera para casarlos. */}
       <table className="w-full max-w-tabla text-sm">
+        {titulo && <caption className="sr-only">{titulo}</caption>}
         <thead className={claseEncabezado}>
           <tr className="border-b border-borde text-left text-xs text-suave">
             {columnas.map((columna, indice) => (

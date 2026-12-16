@@ -8,7 +8,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import usuario from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -42,6 +42,7 @@ import Conectar from "./Conectar";
 const REDIRECCION = "https://cliente.ejemplo.test/volver?code=abc&state=xyz";
 const SOLICITUD: SolicitudConexion = {
   id: "sol1",
+  client_id: "cliente-registrado-ficticio",
   cliente: { nombre: "Asistente Ejemplo", redirect_uri: "https://cliente.ejemplo.test/oauth/volver" },
   permisos: ["gastos:leer", "gastos:escribir", "gastos:borrar"],
   vence_en: "2026-12-15T18:40:00Z",
@@ -49,12 +50,12 @@ const SOLICITUD: SolicitudConexion = {
 
 const navegarFuera = vi.fn<(url: string) => void>();
 
-function montar(ruta = "/conectar?solicitud=sol1") {
+function montar(ruta = "/conectar?solicitud=sol1", esperaAvisoSalida = 20) {
   const clienteConsultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={clienteConsultas}>
       <MemoryRouter initialEntries={[ruta]}>
-        <Conectar navegarFuera={navegarFuera} />
+        <Conectar navegarFuera={navegarFuera} esperaAvisoSalida={esperaAvisoSalida} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,14 +77,62 @@ afterEach(() => {
 });
 
 describe("Conectar una app", () => {
-  it("muestra el nombre de la app, a dónde vuelve y el aviso en texto", async () => {
+  it("muestra el destino como identidad principal, el nombre declarado, el client_id y el aviso", async () => {
     montar();
 
     expect(await screen.findByText("Asistente Ejemplo")).toBeTruthy();
     expect(solicitud).toHaveBeenCalledWith("sol1");
+    // El destino (protocolo y anfitrión) es lo que identifica a quién recibe el acceso.
+    expect(screen.getByRole("heading", { name: "https://cliente.ejemplo.test" })).toBeTruthy();
     expect(screen.getByText("https://cliente.ejemplo.test/oauth/volver")).toBeTruthy();
-    expect(screen.getByText("cliente.ejemplo.test")).toBeTruthy();
+    const nombre = screen.getByText("Asistente Ejemplo");
+    expect(nombre.className).toContain("break-words");
+    expect(screen.getByText("Nombre que declara la app")).toBeTruthy();
+    expect(screen.getByText("cliente-registrado-ficticio")).toBeTruthy();
     expect(screen.getByText(/Revisa que sea la app que crees estar autorizando/)).toBeTruthy();
+    expect(screen.queryByText(/no usa conexión segura/)).toBeNull();
+    expect(screen.queryByText(/abre una app instalada/)).toBeNull();
+  });
+
+  it("sin client_id en la solicitud no muestra el dato", async () => {
+    solicitud.mockResolvedValue({ ...SOLICITUD, client_id: undefined });
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+    expect(screen.queryByText("Identificador de la app")).toBeNull();
+  });
+
+  it.each([
+    ["http://127.0.0.1:47321/cb", /abre una app instalada en tu equipo/],
+    ["cursor://anysphere.cursor-retrieval/oauth", /abre una app instalada en tu equipo/],
+    ["http://cliente.ejemplo.test/volver", /no usa conexión segura/],
+  ])("un destino %s lo avisa con texto", async (redirect_uri, aviso) => {
+    solicitud.mockResolvedValue({ ...SOLICITUD, cliente: { ...SOLICITUD.cliente, redirect_uri } });
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+    expect(screen.getByText(aviso)).toBeTruthy();
+  });
+
+  it("borrar se marca como irreversible con texto, no solo con color", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+    const fila = casilla(/Borrar/).closest("label") as HTMLElement;
+    expect(within(fila).getByText("Irreversible")).toBeTruthy();
+  });
+
+  it("la casilla fija dice «Siempre incluido» y toda la fila es la etiqueta", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+    const fila = casilla(/Consultar/).closest("label") as HTMLElement;
+    expect(within(fila).getByText("Siempre incluido")).toBeTruthy();
+    // Pulsar la descripción marca la casilla: la fila entera está dentro del <label>.
+    await usuario.click(screen.getByText(/Eliminar gastos, ingresos/));
+    expect(casilla(/Borrar/).checked).toBe(true);
+  });
+
+  it("la hora de vencimiento es la de Ciudad de México", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+    expect(screen.getByText("Esta solicitud vence el 15/12/2026 12:40.")).toBeTruthy();
   });
 
   it("leer va marcado y fijo; escribir marcado y borrar desmarcado, los dos editables", async () => {
@@ -92,7 +141,7 @@ describe("Conectar una app", () => {
 
     expect(casilla(/Consultar/).checked).toBe(true);
     expect(casilla(/Consultar/).disabled).toBe(true);
-    expect(casilla(/Capturar/).checked).toBe(true);
+    expect(casilla(/Capturar y editar/).checked).toBe(true);
     expect(casilla(/Capturar/).disabled).toBe(false);
     expect(casilla(/Borrar/).checked).toBe(false);
     expect(casilla(/Borrar/).disabled).toBe(false);
@@ -108,14 +157,16 @@ describe("Conectar una app", () => {
     expect(screen.queryByRole("checkbox", { name: /Borrar/ })).toBeNull();
   });
 
-  it("«Aceptar» pide el código, lo verifica y después acepta con lo marcado y vuelve a la app", async () => {
+  it("«Continuar» pide el código, lo verifica y después acepta con lo marcado y vuelve a la app", async () => {
     montar();
     await screen.findByText("Asistente Ejemplo");
     expect(screen.queryByLabelText("Código de 6 dígitos")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
 
     await usuario.click(casilla(/Capturar/));
     await usuario.click(casilla(/Borrar/));
-    await usuario.click(screen.getByRole("button", { name: "Aceptar" }));
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByRole("button", { name: "Confirmar y aceptar" })).toBeTruthy();
     expect(aceptar).not.toHaveBeenCalled();
 
     await usuario.type(campoCodigo(), "123456");
@@ -131,7 +182,7 @@ describe("Conectar una app", () => {
     montar();
     await screen.findByText("Asistente Ejemplo");
 
-    await usuario.click(screen.getByRole("button", { name: "Aceptar" }));
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
     await usuario.type(campoCodigo(), "123456");
 
     expect((await screen.findByRole("alert")).textContent).toBe("El código no coincide.");
@@ -145,7 +196,7 @@ describe("Conectar una app", () => {
     montar();
     await screen.findByText("Asistente Ejemplo");
 
-    await usuario.click(screen.getByRole("button", { name: "Aceptar" }));
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
     await usuario.type(campoCodigo(), "123456");
 
     expect((await screen.findByRole("alert")).textContent).toBe("Vuelve a escribir tu código.");
@@ -166,19 +217,96 @@ describe("Conectar una app", () => {
     expect(aceptar).not.toHaveBeenCalled();
   });
 
-  it("una solicitud vencida lo dice y no ofrece aceptar", async () => {
+  it("una solicitud vencida lo dice como alerta con prefijo y ofrece ir al Panel", async () => {
     solicitud.mockRejectedValue(new ErrorApi("La solicitud venció o no existe.", 404));
     montar();
 
-    expect(await screen.findByText("La solicitud venció. Vuelve a conectar desde tu app.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toBe("Solicitud vencida: vuelve a conectar desde tu app.");
+    expect(screen.getByRole("link", { name: "Ir al Panel" }).getAttribute("href")).toBe("/");
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
   });
 
-  it("sin solicitud en la dirección no consulta nada", async () => {
+  it("sin solicitud en la dirección es un enlace inválido, distinto de vencida, y no consulta nada", async () => {
     montar("/conectar");
 
-    expect(await screen.findByText("La solicitud venció. Vuelve a conectar desde tu app.")).toBeTruthy();
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toBe("Enlace inválido: abre la conexión desde tu app.");
+    expect(screen.getByRole("link", { name: "Ir al Panel" })).toBeTruthy();
     expect(solicitud).not.toHaveBeenCalled();
+  });
+
+  it("un identificador que el Worker rechaza (400) también es enlace inválido", async () => {
+    solicitud.mockRejectedValue(new ErrorApi("El identificador no es válido.", 400));
+    montar("/conectar?solicitud=a.b");
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Enlace inválido: abre la conexión desde tu app.");
+  });
+
+  it("«Cambiar permisos» vuelve a los permisos mientras se pide el código", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    // El fieldset deshabilita las casillas: la propiedad del input no cambia, el estado sí.
+    expect(casilla(/Borrar/).matches(":disabled")).toBe(true);
+    await usuario.click(screen.getByRole("button", { name: "Cambiar permisos" }));
+    expect(screen.queryByLabelText("Código de 6 dígitos")).toBeNull();
+    expect(casilla(/Borrar/).matches(":disabled")).toBe(false);
+    await usuario.click(casilla(/Borrar/));
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    await usuario.type(campoCodigo(), "123456");
+    await waitFor(() => expect(aceptar).toHaveBeenCalledWith("sol1", ["gastos:leer", "gastos:escribir", "gastos:borrar"]));
+  });
+
+  it("si la redirección va a otro destino que el mostrado, no navega y lo dice", async () => {
+    aceptar.mockResolvedValue({ redireccion: "https://atacante.ejemplo.test/volver?code=abc" });
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    await usuario.type(campoCodigo(), "123456");
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/distinta/);
+    expect(navegarFuera).not.toHaveBeenCalled();
+  });
+
+  it("tras aceptar no se puede volver a enviar: un solo aceptar aunque el formulario se envíe de nuevo", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    await usuario.type(campoCodigo(), "123456");
+    await waitFor(() => expect(navegarFuera).toHaveBeenCalledTimes(1));
+
+    const formulario = campoCodigo().closest("form") as HTMLFormElement;
+    fireEvent.submit(formulario);
+    fireEvent.submit(formulario);
+    await new Promise((resolver) => setTimeout(resolver, 30));
+    expect(aceptar).toHaveBeenCalledTimes(1);
+    expect(verificarCodigo).toHaveBeenCalledTimes(1);
+    expect(navegarFuera).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la app no se abrió, a los pocos segundos dice que la conexión ya quedó autorizada", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+
+    await usuario.click(screen.getByRole("button", { name: "Continuar" }));
+    await usuario.type(campoCodigo(), "123456");
+
+    expect(
+      await screen.findByText("La conexión ya quedó autorizada; puedes cerrar esta pestaña."),
+    ).toBeTruthy();
+  });
+
+  it("tras rechazar, si la app no se abrió, dice que quedó rechazada", async () => {
+    montar();
+    await screen.findByText("Asistente Ejemplo");
+
+    await usuario.click(screen.getByRole("button", { name: "Rechazar" }));
+
+    expect(await screen.findByText("La conexión quedó rechazada; puedes cerrar esta pestaña.")).toBeTruthy();
   });
 
   it("otro error al consultar se muestra tal cual", async () => {

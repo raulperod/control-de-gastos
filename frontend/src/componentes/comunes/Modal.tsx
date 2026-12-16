@@ -21,7 +21,7 @@ import {
   registrarFormularioConCambios,
   suscribirExpulsion,
 } from "../../sesion/esperaDeExpulsion";
-import { Boton } from "./Basicos";
+import { Boton, MensajeError } from "./Basicos";
 
 // Pila de modales abiertos. Escape solo debe cerrar el que está encima: al cancelar
 // un diálogo de confirmación no puede desaparecer también la ventana que lo abrió.
@@ -313,11 +313,14 @@ export function DialogoConfirmacion({
   peligroso = true,
   procesando = false,
   deshabilitado = false,
+  error,
 }: {
   abierto: boolean;
   titulo: string;
   mensaje: string;
   detalle?: ReactNode;
+  /** Si confirmar falló, se dice aquí, sin cerrar: la persona decide si reintenta. */
+  error?: unknown;
   textoConfirmar?: string;
   onConfirmar: () => void;
   onCancelar: () => void;
@@ -334,6 +337,11 @@ export function DialogoConfirmacion({
           {detalle}
         </div>
       )}
+      {error ? (
+        <div className="mt-3">
+          <MensajeError error={error} />
+        </div>
+      ) : null}
       <div className="mt-6 flex justify-end gap-2">
         {/* Cancelar recibe el foco inicial: la acción destructiva nunca debe ser
             lo primero que se active al pulsar Enter por inercia. */}

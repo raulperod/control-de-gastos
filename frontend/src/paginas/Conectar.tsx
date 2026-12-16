@@ -10,11 +10,18 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { ErrorApi, reintentarConsulta } from "../api/cliente";
 import { conexionesApi } from "../api/conexiones";
-import { Boton, EstadoConsulta, MensajeError } from "../componentes/comunes/Basicos";
+import {
+  Boton,
+  Chevron,
+  CLASES_ENLACE_ACCION,
+  EstadoConsulta,
+  Insignia,
+  MensajeError,
+} from "../componentes/comunes/Basicos";
 import {
   AVISO_CODIGO_INCOMPLETO,
   CampoCodigo,
@@ -23,43 +30,41 @@ import {
 import { MarcoSesion } from "../componentes/comunes/MarcoSesion";
 import { useSesion } from "../sesion/contextoSesion";
 import type { DecisionConexion, PermisoConexion, SolicitudConexion } from "../tipos";
+import {
+  destinoDe,
+  mismoDestino,
+  PERMISOS_CONEXION,
+  TEXTO_IRREVERSIBLE,
+  type SeguridadDestino,
+} from "../utilidades/conexiones";
+import { formatearMarcaMexico } from "../utilidades/fechas";
 
-const MENSAJE_VENCIDA = "La solicitud venció. Vuelve a conectar desde tu app.";
+type Salida = "vencida" | "invalida";
 
-const PERMISOS: { permiso: PermisoConexion; titulo: string; descripcion: string }[] = [
-  {
-    permiso: "gastos:leer",
-    titulo: "Consultar tus datos",
-    descripcion:
-      "Ver gastos, ingresos, tarjetas, cuentas, presupuestos y resúmenes. Toda conexión lo incluye.",
-  },
-  {
-    permiso: "gastos:escribir",
-    titulo: "Capturar y editar",
-    descripcion: "Registrar y cambiar gastos, ingresos y pagos, y confirmar fijos y nómina.",
-  },
-  {
-    permiso: "gastos:borrar",
-    titulo: "Borrar registros",
-    descripcion: "Eliminar gastos, ingresos y otros registros. Lo eliminado no se recupera.",
-  },
-];
+const TEXTO_SALIDA: Record<Salida, { prefijo: string; texto: string }> = {
+  vencida: { prefijo: "Solicitud vencida:", texto: "vuelve a conectar desde tu app." },
+  invalida: { prefijo: "Enlace inválido:", texto: "abre la conexión desde tu app." },
+};
+
+const AVISO_DESTINO: Record<Exclude<SeguridadDestino, "segura">, string> = {
+  app_local: "Esta dirección abre una app instalada en tu equipo, no una página web.",
+  sin_cifrar: "Esta dirección no usa conexión segura (https): el código viajaría sin cifrar.",
+};
+
+const MENSAJE_OTRO_DESTINO =
+  "La app devolvió una dirección distinta de la que se muestra aquí. No se abrió por seguridad; vuelve a conectar desde tu app.";
+
+/** Lo que se dice si, pasado un momento, la app no se abrió y la pestaña sigue aquí. */
+const TEXTO_YA_DECIDIDO = {
+  aceptada: "La conexión ya quedó autorizada; puedes cerrar esta pestaña.",
+  rechazada: "La conexión quedó rechazada; puedes cerrar esta pestaña.",
+};
+
+/** Espera antes de suponer que la app no se abrió. */
+const ESPERA_AVISO_SALIDA_MS = 5000;
 
 const esVencida = (error: unknown) => error instanceof ErrorApi && error.codigo === 404;
-
-function hostDe(direccion: string): string {
-  try {
-    return new URL(direccion).host || direccion;
-  } catch {
-    return direccion;
-  }
-}
-
-function horaDe(instante: string): string | null {
-  const marca = Date.parse(instante);
-  if (Number.isNaN(marca)) return null;
-  return new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(marca);
-}
+const esInvalida = (error: unknown) => error instanceof ErrorApi && error.codigo === 400;
 
 function irA(direccion: string) {
   window.location.assign(direccion);
@@ -67,9 +72,11 @@ function irA(direccion: string) {
 
 export default function Conectar({
   navegarFuera = irA,
+  esperaAvisoSalida = ESPERA_AVISO_SALIDA_MS,
 }: {
   /** Se sustituye en las pruebas: jsdom no deja observar `location.assign`. */
   navegarFuera?: (direccion: string) => void;
+  esperaAvisoSalida?: number;
 }) {
   const [parametros] = useSearchParams();
   const id = parametros.get("solicitud") ?? "";
@@ -78,8 +85,8 @@ export default function Conectar({
     queryKey: ["conexiones", "solicitud", id],
     queryFn: () => conexionesApi.solicitud(id),
     enabled: id !== "",
-    // Una solicitud vencida no vuelve a existir por insistir.
-    retry: (fallos, error) => !esVencida(error) && reintentarConsulta(fallos, error),
+    // Una solicitud vencida o un enlace inválido no se arreglan por insistir.
+    retry: (fallos, error) => !esVencida(error) && !esInvalida(error) && reintentarConsulta(fallos, error),
   });
 
   return (
@@ -87,12 +94,19 @@ export default function Conectar({
       titulo="Conectar una app"
       descripcion="Una app pide acceso a tu cuenta de Control de Gastos."
     >
-      {id === "" || esVencida(consulta.error) ? (
-        <Vencida />
+      {id === "" || esInvalida(consulta.error) ? (
+        <SinSolicitud salida="invalida" />
+      ) : esVencida(consulta.error) ? (
+        <SinSolicitud salida="vencida" />
       ) : (
         <EstadoConsulta consulta={consulta}>
           {(solicitud) => (
-            <Formulario key={solicitud.id} solicitud={solicitud} navegarFuera={navegarFuera} />
+            <Formulario
+              key={solicitud.id}
+              solicitud={solicitud}
+              navegarFuera={navegarFuera}
+              esperaAvisoSalida={esperaAvisoSalida}
+            />
           )}
         </EstadoConsulta>
       )}
@@ -100,23 +114,32 @@ export default function Conectar({
   );
 }
 
-function Vencida() {
+function SinSolicitud({ salida }: { salida: Salida }) {
+  const { prefijo, texto } = TEXTO_SALIDA[salida];
   return (
-    <p className="rounded-xl bg-atencion-suave px-4 py-3 text-sm font-medium text-atencion">
-      {MENSAJE_VENCIDA}
-    </p>
+    <div className="flex flex-col gap-3">
+      <p role="alert" className="rounded-xl bg-atencion-suave px-4 py-3 text-sm text-atencion">
+        <strong className="font-semibold">{prefijo}</strong> {texto}
+      </p>
+      <Link to="/" className={`${CLASES_ENLACE_ACCION} text-sm`}>
+        Ir al Panel
+        <Chevron />
+      </Link>
+    </div>
   );
 }
 
 function Formulario({
   solicitud,
   navegarFuera,
+  esperaAvisoSalida,
 }: {
   solicitud: SolicitudConexion;
   navegarFuera: (direccion: string) => void;
+  esperaAvisoSalida: number;
 }) {
   const { verificarCodigo } = useSesion();
-  const pedidos = PERMISOS.filter(
+  const pedidos = PERMISOS_CONEXION.filter(
     ({ permiso }) => permiso === "gastos:leer" || solicitud.permisos.includes(permiso),
   );
   // Borrar empieza desmarcado: lo que no se recupera se concede a propósito.
@@ -131,7 +154,8 @@ function Formulario({
   const [pidiendoCodigo, setPidiendoCodigo] = useState(false);
   const [codigo, setCodigo] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [saliendo, setSaliendo] = useState(false);
+  const [saliendo, setSaliendo] = useState<"aceptada" | "rechazada" | null>(null);
+  const [sinAbrir, setSinAbrir] = useState(false);
   const [vencida, setVencida] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -142,7 +166,13 @@ function Formulario({
     if (pidiendoCodigo && !ocupado) campo.current?.focus();
   }, [pidiendoCodigo, ocupado, error]);
 
-  if (vencida) return <Vencida />;
+  useEffect(() => {
+    if (saliendo === null) return;
+    const temporizador = setTimeout(() => setSinAbrir(true), esperaAvisoSalida);
+    return () => clearTimeout(temporizador);
+  }, [saliendo, esperaAvisoSalida]);
+
+  if (vencida) return <SinSolicitud salida="vencida" />;
 
   function alternar(permiso: PermisoConexion) {
     setMarcados((actuales) => {
@@ -153,10 +183,18 @@ function Formulario({
     });
   }
 
-  async function decidir(accion: () => Promise<DecisionConexion>): Promise<boolean> {
+  async function decidir(
+    accion: () => Promise<DecisionConexion>,
+    resultado: "aceptada" | "rechazada",
+  ): Promise<boolean> {
     try {
       const { redireccion } = await accion();
-      setSaliendo(true);
+      // El Worker arma la redirección; aun así, solo se sigue al destino que la persona vio.
+      if (!mismoDestino(redireccion, solicitud.cliente.redirect_uri)) {
+        setError(MENSAJE_OTRO_DESTINO);
+        return false;
+      }
+      setSaliendo(resultado);
       navegarFuera(redireccion);
       return true;
     } catch (fallo) {
@@ -181,11 +219,12 @@ function Formulario({
       setCodigo("");
       setError(mensaje);
     } else {
-      const permisos = PERMISOS.map(({ permiso }) => permiso).filter((permiso) =>
+      const permisos = PERMISOS_CONEXION.map(({ permiso }) => permiso).filter((permiso) =>
         marcados.has(permiso) || permiso === "gastos:leer",
       );
-      const salio = await decidir(() => conexionesApi.aceptar(solicitud.id, permisos));
-      if (!salio) setCodigo("");
+      const salio = await decidir(() => conexionesApi.aceptar(solicitud.id, permisos), "aceptada");
+      if (salio) return; // `enCurso` queda en true: la decisión ya se tomó y no se repite.
+      setCodigo("");
     }
     enCurso.current = false;
     setOcupado(false);
@@ -196,13 +235,15 @@ function Formulario({
     enCurso.current = true;
     setOcupado(true);
     setError(null);
-    await decidir(() => conexionesApi.rechazar(solicitud.id));
+    const salio = await decidir(() => conexionesApi.rechazar(solicitud.id), "rechazada");
+    if (salio) return;
     enCurso.current = false;
     setOcupado(false);
   }
 
   function enviar(evento: FormEvent) {
     evento.preventDefault();
+    if (enCurso.current) return;
     if (pidiendoCodigo) void aceptar(codigo);
     else {
       setError(null);
@@ -210,39 +251,58 @@ function Formulario({
     }
   }
 
-  const bloqueado = ocupado || saliendo;
-  const hora = horaDe(solicitud.vence_en);
+  function cambiarPermisos() {
+    setPidiendoCodigo(false);
+    setCodigo("");
+    setError(null);
+  }
+
+  const bloqueado = ocupado || saliendo !== null;
+  const vence = formatearMarcaMexico(solicitud.vence_en);
+  const destino = destinoDe(solicitud.cliente.redirect_uri);
 
   return (
     <form noValidate onSubmit={enviar} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <p className="text-sm">
-          <strong className="text-base font-semibold">{solicitud.cliente.nombre}</strong>{" "}
-          quiere conectarse a tu cuenta.
-        </p>
+        {/* Quién recibe el acceso lo dice el destino; el nombre lo escribe la app y puede mentir. */}
         <div className="rounded-lg bg-elevada px-3 py-2.5">
-          <p className="text-xs text-suave">Al terminar volverás a</p>
-          <p className="text-sm font-semibold">{hostDe(solicitud.cliente.redirect_uri)}</p>
-          <p className="mt-1 break-all font-mono text-xs">{solicitud.cliente.redirect_uri}</p>
+          <p className="text-xs text-suave">Al aceptar, el acceso se entrega a</p>
+          <h2 className="break-all text-base font-semibold">{destino.texto}</h2>
+          <p className="mt-1 break-all font-mono text-xs text-suave">{solicitud.cliente.redirect_uri}</p>
         </div>
+        {destino.seguridad !== "segura" && (
+          <p className="rounded-lg bg-atencion-suave px-3 py-2.5 text-sm text-atencion">
+            <strong className="font-semibold">Ojo:</strong> {AVISO_DESTINO[destino.seguridad]}
+          </p>
+        )}
+        <dl className="grid gap-1 text-sm">
+          <dt className="text-xs text-suave">Nombre que declara la app</dt>
+          <dd className="break-words font-medium">{solicitud.cliente.nombre}</dd>
+          {solicitud.client_id && (
+            <>
+              <dt className="mt-1 text-xs text-suave">Identificador de la app</dt>
+              <dd className="break-all font-mono text-xs text-suave">{solicitud.client_id}</dd>
+            </>
+          )}
+        </dl>
         <p
           id={idAviso}
           className="rounded-lg bg-atencion-suave px-3 py-2.5 text-sm text-atencion"
         >
           <strong className="font-semibold">Atención:</strong> Revisa que sea la app que crees
-          estar autorizando. Si no la reconoces o no empezaste tú la conexión, recházala.
+          estar autorizando: fíjate en la dirección, no solo en el nombre. Si no la reconoces o no
+          empezaste tú la conexión, recházala.
         </p>
       </div>
 
       <fieldset className="flex flex-col gap-3" disabled={bloqueado || pidiendoCodigo}>
         <legend className="mb-2 text-sm font-semibold">Lo que podrá hacer</legend>
-        {pedidos.map(({ permiso, titulo, descripcion }) => {
+        {pedidos.map(({ permiso, titulo, descripcion, irreversible }) => {
           const fijo = permiso === "gastos:leer";
           const idDescripcion = `${idAviso}-${permiso}`;
           return (
-            <div key={permiso} className="flex items-start gap-2 text-sm">
+            <label key={permiso} className="flex cursor-pointer items-start gap-2 text-sm">
               <input
-                id={`${idDescripcion}-casilla`}
                 type="checkbox"
                 className="mt-0.5"
                 checked={fijo || marcados.has(permiso)}
@@ -250,20 +310,22 @@ function Formulario({
                 aria-describedby={idDescripcion}
                 onChange={() => alternar(permiso)}
               />
-              <div>
-                <label htmlFor={`${idDescripcion}-casilla`} className="font-medium">
+              <span className="grid gap-0.5">
+                <span className="flex flex-wrap items-center gap-1.5 font-medium">
                   {titulo}
-                </label>
-                <p id={idDescripcion} className="text-xs text-suave">
+                  {fijo && <span className="text-xs font-normal text-suave">Siempre incluido</span>}
+                  {irreversible && <Insignia tono="atencion">{TEXTO_IRREVERSIBLE}</Insignia>}
+                </span>
+                <span id={idDescripcion} className="text-xs text-suave">
                   {descripcion}
-                </p>
-              </div>
-            </div>
+                </span>
+              </span>
+            </label>
           );
         })}
       </fieldset>
 
-      {hora && <p className="text-xs text-suave">Esta solicitud vence a las {hora}.</p>}
+      {vence !== "—" && <p className="text-xs text-suave">Esta solicitud vence el {vence}.</p>}
 
       {pidiendoCodigo && (
         <div className="flex flex-col gap-2">
@@ -284,16 +346,21 @@ function Formulario({
       {error && <MensajeError error={new Error(error)} />}
       {saliendo && (
         <p role="status" className="text-sm text-suave">
-          Volviendo a la app…
+          {sinAbrir ? TEXTO_YA_DECIDIDO[saliendo] : "Volviendo a la app…"}
         </p>
       )}
 
       <div className="flex flex-wrap justify-end gap-2">
+        {pidiendoCodigo && (
+          <Boton variante="discreto" onClick={cambiarPermisos} deshabilitado={bloqueado}>
+            Cambiar permisos
+          </Boton>
+        )}
         <Boton onClick={() => void rechazar()} deshabilitado={bloqueado}>
           Rechazar
         </Boton>
         <Boton variante="principal" tipo="submit" deshabilitado={bloqueado}>
-          {pidiendoCodigo ? (ocupado ? "Verificando…" : "Confirmar y aceptar") : "Aceptar"}
+          {pidiendoCodigo ? (ocupado ? "Verificando…" : "Confirmar y aceptar") : "Continuar"}
         </Boton>
       </div>
     </form>

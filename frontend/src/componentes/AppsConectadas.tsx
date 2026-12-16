@@ -1,43 +1,43 @@
 /** «Apps conectadas» de Ajustes: quién tiene acceso, qué hizo y cómo quitárselo. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ErrorApi } from "../api/cliente";
 import { conexionesApi, DIRECCION_MCP } from "../api/conexiones";
 import type { ActividadMcp, Conexion, PermisoConexion } from "../tipos";
+import { fraseDeActividad, TITULO_PERMISO } from "../utilidades/conexiones";
 import { formatearMarcaMexico } from "../utilidades/fechas";
 import {
   AvisoGuardado,
   Boton,
   EstadoConsulta,
   Insignia,
-  MensajeError,
   Panel,
   useTemporal,
 } from "./comunes/Basicos";
+import { Tabla } from "./comunes/Tabla";
 import { DialogoConfirmacion } from "./comunes/Modal";
 
 const CLAVE_CONEXIONES = ["conexiones"];
 const CLAVE_LISTA = [...CLAVE_CONEXIONES, "lista"];
 const CLAVE_ACTIVIDAD = [...CLAVE_CONEXIONES, "actividad"];
 
-const TEXTO_PERMISO: Record<PermisoConexion, string> = {
-  "gastos:leer": "Consultar",
-  "gastos:escribir": "Escribir",
-  "gastos:borrar": "Borrar",
-};
+const TITULO_ACTIVIDAD = "Actividad de las apps conectadas";
 
-const TEXTO_METODO: Record<ActividadMcp["metodo"], string> = {
-  POST: "Registró",
-  PUT: "Modificó",
-  DELETE: "Borró",
-};
+/** Borrar no se deshace: la insignia lo dice con texto además del color. */
+const textoDeInsignia = (permiso: PermisoConexion) =>
+  permiso === "gastos:borrar" ? `${TITULO_PERMISO[permiso]} (irreversible)` : (TITULO_PERMISO[permiso] ?? permiso);
+
+const yaNoExistia = (error: unknown) => error instanceof ErrorApi && error.codigo === 404;
 
 export function AppsConectadas() {
   const clienteConsultas = useQueryClient();
   const [porRevocar, setPorRevocar] = useState<Conexion | null>(null);
   const [confirmando, setConfirmando] = useState(false);
+  const [enfocarTitulo, setEnfocarTitulo] = useState(false);
   const [aviso, setAviso] = useTemporal<string>(4000);
+  const titulo = useRef<HTMLHeadingElement>(null);
 
   const conexiones = useQuery({ queryKey: CLAVE_LISTA, queryFn: conexionesApi.lista });
   const actividad = useQuery({ queryKey: CLAVE_ACTIVIDAD, queryFn: conexionesApi.actividad });
@@ -46,28 +46,43 @@ export function AppsConectadas() {
     mutationFn: (grant: string) => conexionesApi.revocar(grant),
     onSuccess: () => {
       setConfirmando(false);
+      setEnfocarTitulo(true);
       setAviso(`Se quitó el acceso de «${porRevocar?.cliente ?? ""}».`);
       void clienteConsultas.invalidateQueries({ queryKey: CLAVE_CONEXIONES });
     },
-    onError: () => setConfirmando(false),
+    onError: (error) => {
+      // Ya revocada (otra pestaña, o venció): no hay nada que reintentar; se refresca la lista.
+      if (!yaNoExistia(error)) return;
+      setConfirmando(false);
+      setEnfocarTitulo(true);
+      setAviso(`«${porRevocar?.cliente ?? ""}» ya no tenía acceso.`);
+      void clienteConsultas.invalidateQueries({ queryKey: CLAVE_CONEXIONES });
+    },
   });
 
+  // El botón «Revocar» que tenía el foco desaparece con la conexión; el diálogo, al cerrarse,
+  // se lo devuelve primero, y aquí pasa al título de la sección.
+  useEffect(() => {
+    if (!enfocarTitulo || confirmando) return;
+    titulo.current?.focus();
+    setEnfocarTitulo(false);
+  }, [enfocarTitulo, confirmando]);
+
   return (
-    <Panel titulo="Apps conectadas">
+    <Panel titulo="Apps conectadas" refTitulo={titulo}>
       <div className="grid gap-6">
         <p className="text-sm text-suave">
-          Las apps de IA que conectaste pueden consultar y, si les diste permiso, capturar o
-          borrar datos tuyos. Aquí ves cuáles son y puedes quitarles el acceso.
+          Las apps que conectaste pueden consultar y, si les diste permiso, capturar o borrar
+          datos tuyos. Aquí ves cuáles son y puedes quitarles el acceso. El último uso es
+          aproximado: se actualiza como mucho cada hora.
         </p>
-
-        {revocar.isError && <MensajeError error={revocar.error} />}
 
         <EstadoConsulta consulta={conexiones} textoCarga="Consultando tus apps conectadas…">
           {(lista) =>
             lista.length === 0 ? (
               <p className="rounded-lg bg-control px-4 py-3 text-sm">
                 Ninguna app tiene acceso todavía. Para conectar una, pega la dirección de
-                «Conectar una IA» (más abajo) en la configuración de la app y autoriza el acceso
+                «Conectar una app» (más abajo) en la configuración de la app y autoriza el acceso
                 cuando se abra esta página.
               </p>
             ) : (
@@ -82,7 +97,7 @@ export function AppsConectadas() {
                       <div className="flex flex-wrap gap-1.5">
                         {conexion.permisos.map((permiso) => (
                           <Insignia key={permiso} tono={permiso === "gastos:borrar" ? "atencion" : "neutro"}>
-                            {TEXTO_PERMISO[permiso] ?? permiso}
+                            <span className="sr-only">Permiso:</span> {textoDeInsignia(permiso)}
                           </Insignia>
                         ))}
                       </div>
@@ -90,7 +105,7 @@ export function AppsConectadas() {
                         Conectada el {formatearMarcaMexico(conexion.creada_en)}
                         {" · "}
                         {conexion.ultimo_uso
-                          ? `Último uso el ${formatearMarcaMexico(conexion.ultimo_uso)}`
+                          ? `Último uso aprox. el ${formatearMarcaMexico(conexion.ultimo_uso)}`
                           : "Sin usar todavía"}
                       </p>
                     </div>
@@ -115,15 +130,16 @@ export function AppsConectadas() {
         <AvisoGuardado mensaje={aviso} />
 
         <TablaActividad consulta={actividad} />
-        <ConectarUnaIA />
+        <ConectarUnaApp />
       </div>
 
       <DialogoConfirmacion
         abierto={confirmando}
-        titulo="¿Quitar el acceso?"
+        titulo={`¿Revocar el acceso de «${porRevocar?.cliente ?? ""}»?`}
         mensaje={`«${porRevocar?.cliente ?? ""}» dejará de poder consultar y modificar tus datos. Para volver a darle acceso tendrás que conectarla de nuevo.`}
         textoConfirmar="Revocar acceso"
         procesando={revocar.isPending}
+        error={revocar.isError && !yaNoExistia(revocar.error) ? revocar.error : undefined}
         onCancelar={() => setConfirmando(false)}
         onConfirmar={() => porRevocar && revocar.mutate(porRevocar.grant_id)}
       />
@@ -153,37 +169,23 @@ function TablaActividad({
               borren.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs text-suave">
-                  <tr>
-                    <th scope="col" className="py-1.5 pr-4 font-medium">Fecha</th>
-                    <th scope="col" className="py-1.5 pr-4 font-medium">App</th>
-                    <th scope="col" className="py-1.5 pr-4 font-medium">Herramienta</th>
-                    <th scope="col" className="py-1.5 pr-4 font-medium">Tipo</th>
-                    <th scope="col" className="py-1.5 font-medium">Acción</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-borde">
-                  {filas.map((fila, indice) => (
-                    <tr key={`${fila.creada_en}-${indice}`}>
-                      <td className="cifra whitespace-nowrap py-2 pr-4">
-                        {formatearMarcaMexico(fila.creada_en)}
-                      </td>
-                      <td className="py-2 pr-4">{fila.cliente}</td>
-                      <td className="py-2 pr-4">{fila.herramienta}</td>
-                      <td className="py-2 pr-4">{fila.tipo}</td>
-                      <td className="whitespace-nowrap py-2">
-                        <span>{TEXTO_METODO[fila.metodo] ?? fila.metodo}</span>
-                        {fila.registro_id !== null && (
-                          <span className="ml-2 text-xs text-suave">Ref. {fila.registro_id}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Tabla
+              titulo={TITULO_ACTIVIDAD}
+              columnas={[{ titulo: "Fecha" }, { titulo: "App" }, { titulo: "Qué hizo" }]}
+            >
+              {filas.map((fila, indice) => (
+                <tr key={`${fila.creada_en}-${indice}`} className="border-b border-borde-suave last:border-0">
+                  <td className="cifra py-2 pr-3 align-top">{formatearMarcaMexico(fila.creada_en)}</td>
+                  <td className="break-words py-2 pr-3 align-top">{fila.cliente}</td>
+                  <td className="py-2 align-top">
+                    <QueHizo fila={fila} />
+                    {fila.registro_id !== null && (
+                      <span className="ml-2 text-xs text-suave">Ref. {fila.registro_id}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </Tabla>
           )
         }
       </EstadoConsulta>
@@ -191,7 +193,18 @@ function TablaActividad({
   );
 }
 
-function ConectarUnaIA() {
+/** «Registró un gasto»; un borrado lleva «Borró» en una insignia, que se lee además del color. */
+function QueHizo({ fila }: { fila: ActividadMcp }) {
+  const frase = fraseDeActividad(fila);
+  if (fila.metodo !== "DELETE" || !frase.startsWith("Borró ")) return <span>{frase}</span>;
+  return (
+    <span>
+      <Insignia tono="atencion">Borró</Insignia> {frase.slice("Borró ".length)}
+    </span>
+  );
+}
+
+function ConectarUnaApp() {
   const [copiada, setCopiada] = useTemporal<true>(3000);
   const [errorAlCopiar, setErrorAlCopiar] = useState(false);
 
@@ -208,7 +221,7 @@ function ConectarUnaIA() {
   return (
     <section className="grid gap-3 border-t border-borde-suave pt-5">
       <div className="grid gap-1">
-        <h3 className="text-sm font-semibold">Conectar una IA</h3>
+        <h3 className="text-sm font-semibold">Conectar una app</h3>
         <p className="text-sm text-suave">
           Esta es la dirección del servidor. Cada app te pedirá autorizar el acceso aquí mismo,
           con el código de tu app autenticadora.
@@ -235,6 +248,10 @@ function ConectarUnaIA() {
           <li>Elige OAuth como método de acceso y pulsa «Add» y luego «Connect».</li>
           <li>Se abrirá esta página para autorizar. Revisa los permisos y escribe tu código.</li>
         </ol>
+        <p className="mt-2 text-xs text-suave">
+          Los nombres de los menús de Claude pueden variar entre versiones; busca la opción de
+          conectores personalizados.
+        </p>
       </details>
       <details className="rounded-lg bg-control px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">En otras apps</summary>

@@ -217,14 +217,24 @@ const FORMATO_MEXICO = new Intl.DateTimeFormat("es-MX", {
   hourCycle: "h23",
 });
 
+/** Fecha y hora, con zona opcional: `Z`, `±HH:MM`, `±HHMM` o `±HH` (Postgres omite los minutos). */
+const MARCA_CON_HORA =
+  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:Z|([+-]\d{2})(?::?(\d{2}))?)?$/i;
+
 /**
  * Un instante con zona (`creada_en`, `ultimo_uso`) → `"14/12/2026 23:30"` en la hora de
  * Ciudad de México. Sin zona se toma como UTC, que es como el servidor lo guarda.
+ *
+ * No es para fechas `AAAA-MM-DD` de movimientos: esas no tienen hora ni zona y se muestran
+ * con `formatearFecha`. Aquí una fecha sola da «—» en vez de correrla al día anterior.
  */
 export function formatearMarcaMexico(marca: string | null | undefined): string {
   if (!marca) return "—";
-  const conZona = /(Z|[+-]\d{2}:?\d{2})$/.test(marca) ? marca : `${marca}Z`;
-  const milisegundos = Date.parse(conZona);
+  const partesDeMarca = MARCA_CON_HORA.exec(marca.trim());
+  if (!partesDeMarca) return "—";
+  const [, dia, hora, horasDesfase, minutosDesfase] = partesDeMarca;
+  const zona = horasDesfase ? `${horasDesfase}:${minutosDesfase ?? "00"}` : "Z";
+  const milisegundos = Date.parse(`${dia}T${hora}${zona}`);
   if (Number.isNaN(milisegundos)) return "—";
   const partes = Object.fromEntries(
     FORMATO_MEXICO.formatToParts(milisegundos).map((p) => [p.type, p.value]),

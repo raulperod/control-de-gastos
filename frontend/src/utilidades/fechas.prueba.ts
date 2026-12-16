@@ -145,8 +145,19 @@ describe("formatearMarcaMexico", () => {
     expect(formatearMarcaMexico("2026-12-15T05:30:00")).toBe("14/12/2026 23:30");
   });
 
+  it("acepta un desfase de solo horas (+00, -06), como lo escribe Postgres", () => {
+    expect(formatearMarcaMexico("2026-12-15T05:30:00+00")).toBe("14/12/2026 23:30");
+    expect(formatearMarcaMexico("2026-12-15T11:30:00-06")).toBe("15/12/2026 11:30");
+    expect(formatearMarcaMexico("2026-12-15 05:30:00.123456+00")).toBe("14/12/2026 23:30");
+    expect(formatearMarcaMexico("2026-12-15T05:30:00+0000")).toBe("14/12/2026 23:30");
+  });
+
   it("devuelve una raya si falta o no es válido", () => {
     expect(formatearMarcaMexico(null)).toBe("—");
     expect(formatearMarcaMexico("no es fecha")).toBe("—");
+  });
+
+  it("no es para fechas AAAA-MM-DD: una fecha sola da raya, no un día corrido", () => {
+    expect(formatearMarcaMexico("2026-12-15")).toBe("—");
   });
 });

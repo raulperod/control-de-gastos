@@ -10,6 +10,8 @@ const AUDIENCIA = "gastos-api";
 const MARGEN_SEGUNDOS = 10;
 const VIGENCIA_SEGUNDOS = 60;
 
+const PERMISOS_MCP = ["gastos:leer", "gastos:escribir", "gastos:borrar"];
+
 const UUID_CANONICO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type ResultadoMcp = { tipo: "valida"; usuario: string } | { tipo: "invalida" };
@@ -42,6 +44,15 @@ export async function verificarTokenMcp(token: string, llavePublica: string): Pr
     // jose no rechaza un `iat` futuro; PyJWT sí, más allá del margen.
     if (iat > Date.now() / 1000 + MARGEN_SEGUNDOS) return INVALIDA;
     if (typeof sub !== "string" || !UUID_CANONICO.test(sub)) return INVALIDA;
+    // El backend decide qué permite cada permiso; aquí solo se rechaza la forma que él no aceptaría.
+    const { permisos } = payload;
+    if (
+      !Array.isArray(permisos) ||
+      permisos.length === 0 ||
+      !permisos.every((p) => typeof p === "string" && PERMISOS_MCP.includes(p))
+    ) {
+      return INVALIDA;
+    }
     return { tipo: "valida", usuario: sub };
   } catch {
     // Cualquier falla, incluida una llave ilegible, es un token que no se acepta.

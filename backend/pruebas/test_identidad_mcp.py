@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import time
+from datetime import datetime, timezone
 from uuid import UUID
 
 import jwt
@@ -140,3 +142,56 @@ def test_vigencia_de_70_segundos_es_el_limite():
     ahora = int(time.time())
     token = firmar(iat=ahora, exp=ahora + 70)
     assert verificar_token_mcp(token, llave_publica=LLAVE_PUBLICA).usuario == UUID_A
+
+
+# --- Bordes del reloj (con el reloj de PyJWT detenido) y forma de los datos ---------------------
+
+FIJO = datetime(2026, 12, 15, 18, 0, tzinfo=timezone.utc)
+T = int(FIJO.timestamp())
+
+
+@pytest.fixture
+def reloj_detenido(monkeypatch):
+    class _Reloj(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003
+            return FIJO
+
+    monkeypatch.setattr(jwt.api_jwt, "datetime", _Reloj)
+
+
+def _b64(datos: dict) -> str:
+    return base64.urlsafe_b64encode(json.dumps(datos).encode()).rstrip(b"=").decode()
+
+
+def test_rechaza_alg_none():
+    ahora = int(time.time())
+    cuerpo = {"iss": "gastos-mcp", "aud": "gastos-api", "sub": str(UUID_A), "permisos": ["gastos:leer"],
+              "grant": "g", "cliente": "c", "herramienta": "h", "iat": ahora, "exp": ahora + 60}
+    token = f"{_b64({'alg': 'none', 'typ': 'gastos-mcp+jwt'})}.{_b64(cuerpo)}."
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(token, llave_publica=LLAVE_PUBLICA)
+
+
+def test_iat_diez_segundos_en_el_futuro_se_acepta_y_once_no(reloj_detenido):  # noqa: ARG001
+    assert verificar_token_mcp(firmar(iat=T + 10, exp=T + 70), llave_publica=LLAVE_PUBLICA).usuario == UUID_A
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(firmar(iat=T + 11, exp=T + 71), llave_publica=LLAVE_PUBLICA)
+
+
+def test_exp_hace_nueve_segundos_se_acepta_y_hace_diez_no(reloj_detenido):  # noqa: ARG001
+    assert verificar_token_mcp(firmar(iat=T - 51, exp=T - 9), llave_publica=LLAVE_PUBLICA).usuario == UUID_A
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(firmar(iat=T - 50, exp=T - 10), llave_publica=LLAVE_PUBLICA)
+
+
+@pytest.mark.parametrize("campo", ["iss", "aud", "sub"])
+def test_rechaza_sin_reclamo_obligatorio(campo):
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(firmar(quitar=(campo,)), llave_publica=LLAVE_PUBLICA)
+
+
+@pytest.mark.parametrize("permisos", ["gastos:leer", "gastos:leer gastos:escribir", None, {"gastos:leer": 1}])
+def test_rechaza_permisos_que_no_son_lista(permisos):
+    with pytest.raises(TokenMcpInvalido):
+        verificar_token_mcp(firmar(permisos=permisos), llave_publica=LLAVE_PUBLICA)

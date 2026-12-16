@@ -1,5 +1,5 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { verificarTokenMcp } from "../src/identidadMcp";
 
 const USUARIO = "3f2b8c1e-7a4d-4e9b-9c55-0d1a2b3c4d5e";
@@ -124,5 +124,75 @@ describe("verificarTokenMcp", () => {
     ["no UUID", "alguien"],
   ])("rechaza un sub no canónico (%s)", async (_nombre, sub) => {
     expect(await verificarTokenMcp(await firmar({ sub }), llavePublica)).toEqual({ tipo: "invalida" });
+  });
+});
+
+describe("verificarTokenMcp: bordes del reloj y forma de los datos", () => {
+  // 2026-12-15 18:00:00 UTC, con el reloj de jose detenido.
+  const T = 1_797_357_600;
+
+  const base = (cambios: Record<string, unknown> = {}, quitar: string[] = []) => {
+    const datos: Record<string, unknown> = {
+      iss: "gastos-mcp",
+      aud: "gastos-api",
+      sub: USUARIO,
+      permisos: ["gastos:leer"],
+      grant: "grant-ejemplo",
+      cliente: "Cliente Ejemplo",
+      herramienta: "herramienta_ejemplo",
+      iat: T,
+      exp: T + 60,
+      ...cambios,
+    };
+    for (const campo of quitar) delete datos[campo];
+    return datos;
+  };
+  const firmarCrudo = (datos: Record<string, unknown>) =>
+    new SignJWT(datos).setProtectedHeader({ alg: "EdDSA", typ: "gastos-mcp+jwt" }).sign(par.privateKey);
+  const b64 = (texto: string) => Buffer.from(texto).toString("base64url");
+  const verificar = (token: string) => verificarTokenMcp(token, llavePublica);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T * 1000);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("rechaza alg none sin firma", async () => {
+    const token = `${b64(JSON.stringify({ alg: "none", typ: "gastos-mcp+jwt" }))}.${b64(JSON.stringify(base()))}.`;
+    expect((await verificar(token)).tipo).toBe("invalida");
+  });
+
+  it("rechaza HS256 firmado con la llave pública como secreto", async () => {
+    const secreto = new TextEncoder().encode(llavePublica);
+    const token = await new SignJWT(base())
+      .setProtectedHeader({ alg: "HS256", typ: "gastos-mcp+jwt" })
+      .sign(secreto);
+    expect((await verificar(token)).tipo).toBe("invalida");
+  });
+
+  it("iat 10 s en el futuro se acepta y 11 s se rechaza", async () => {
+    expect((await verificar(await firmarCrudo(base({ iat: T + 10, exp: T + 70 })))).tipo).toBe("valida");
+    expect((await verificar(await firmarCrudo(base({ iat: T + 11, exp: T + 71 })))).tipo).toBe("invalida");
+  });
+
+  it("exp hace 9 s se acepta (margen) y hace 10 s se rechaza, como PyJWT", async () => {
+    expect((await verificar(await firmarCrudo(base({ iat: T - 51, exp: T - 9 })))).tipo).toBe("valida");
+    expect((await verificar(await firmarCrudo(base({ iat: T - 50, exp: T - 10 })))).tipo).toBe("invalida");
+  });
+
+  it.each(["iss", "aud", "sub"])("rechaza un token sin %s", async (campo) => {
+    expect((await verificar(await firmarCrudo(base({}, [campo])))).tipo).toBe("invalida");
+  });
+
+  it.each([
+    ["texto", "gastos:leer"],
+    ["arreglo vacío", []],
+    ["permiso desconocido", ["gastos:leer", "root"]],
+    ["no textos", [1]],
+    ["ausentes", undefined],
+  ])("rechaza permisos como %s, igual que el backend", async (_caso, permisos) => {
+    const datos = permisos === undefined ? base({}, ["permisos"]) : base({ permisos });
+    expect((await verificar(await firmarCrudo(datos))).tipo).toBe("invalida");
   });
 });

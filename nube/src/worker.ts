@@ -98,9 +98,7 @@ export async function atender(
       return deApi(error(503, MENSAJE_SIN_LLAVES));
     case "mcp":
       // Una conexión de un agente no administra conexiones: eso es de la persona, con su sesión.
-      if (ruta === "/api/conexiones" || ruta.startsWith("/api/conexiones/")) {
-        if (ruta !== "/api/conexiones/actividad") return deApi(error(403, MENSAJE_SOLO_DESDE_LA_APP));
-      }
+      if (ruta.startsWith("/api/conexiones")) return deApi(error(403, MENSAJE_SOLO_DESDE_LA_APP));
       break;
     case "valida": {
       // Se resuelve entre los Workers y no despierta al contenedor.

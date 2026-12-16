@@ -15,6 +15,7 @@ const PREFIJO = "/api/conexiones";
 
 const MENSAJE_SIN_SERVICIO = "No se pudo completar; intenta de nuevo en un momento.";
 const MENSAJE_SOLICITUD = "La solicitud venció o no existe.";
+const MENSAJE_NO_ENCONTRADO = "No encontrado.";
 const MENSAJE_CONEXION = "La conexión no existe.";
 const MENSAJE_TOTP = "Vuelve a escribir tu código.";
 const MENSAJE_IDENTIFICADOR = "El identificador no es válido.";
@@ -54,6 +55,9 @@ async function llamarMcp(
     return { ok: false, respuesta: error(503, MENSAJE_SIN_SERVICIO) };
   }
 }
+
+const listaVacia = () =>
+  new Response("[]", { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
 // Pasa la respuesta del MCP tal cual si salió bien; el 404 se explica y el resto es falla del servicio.
 async function reenviar(resultado: Resultado, mensajeNoExiste: string): Promise<Response> {
@@ -121,40 +125,46 @@ export async function atenderConexiones(
 ): Promise<Response | null> {
   const ruta = new URL(peticion.url).pathname;
   if (ruta !== PREFIJO && !ruta.startsWith(`${PREFIJO}/`)) return null;
-  const partes = ruta.slice(PREFIJO.length).split("/").slice(1);
-  if (partes.length === 1 && partes[0] === "actividad") return null;
   const metodo = peticion.method;
+  const noPermitido = () => error(405, "Método no permitido.");
 
-  if (partes.length === 0) {
-    if (metodo !== "GET") return error(405, "Método no permitido.");
+  if (ruta === PREFIJO) {
+    if (metodo !== "GET") return noPermitido();
     const resultado = await llamarMcp(entorno, "/interno/conexiones", { parametros: { usuario_id: sesion.usuario } });
+    // Sin conexiones registradas para la persona no es un error: es una lista vacía.
+    if (resultado.ok && resultado.respuesta.status === 404) return listaVacia();
     return reenviar(resultado, MENSAJE_CONEXION);
   }
 
-  if (partes[0] === "solicitudes") {
-    const id = partes[1] ?? "";
-    const accion = partes[2];
-    if (partes.length > 3) return null;
+  const partes = ruta.slice(PREFIJO.length + 1).split("/");
+  if (partes.length === 1 && partes[0] === "actividad") {
+    // Solo la lectura de la bitácora sigue al contenedor.
+    return metodo === "GET" ? null : error(404, MENSAJE_NO_ENCONTRADO);
+  }
+
+  if (partes[0] === "solicitudes" && (partes.length === 2 || partes.length === 3)) {
+    const id = partes[1];
     if (!IDENTIFICADOR.test(id)) return error(400, MENSAJE_IDENTIFICADOR);
     if (partes.length === 2) {
-      if (metodo !== "GET") return error(405, "Método no permitido.");
+      if (metodo !== "GET") return noPermitido();
       const resultado = await llamarMcp(entorno, "/interno/solicitud", { parametros: { id } });
       return reenviar(resultado, MENSAJE_SOLICITUD);
     }
-    if (accion === "aceptar" || accion === "rechazar") {
-      if (metodo !== "POST") return error(405, "Método no permitido.");
-      return decidir(peticion, entorno, sesion, id, accion === "aceptar", ahora);
-    }
-    return null;
+    const accion = partes[2];
+    if (accion !== "aceptar" && accion !== "rechazar") return error(404, MENSAJE_NO_ENCONTRADO);
+    if (metodo !== "POST") return noPermitido();
+    return decidir(peticion, entorno, sesion, id, accion === "aceptar", ahora);
   }
 
-  if (partes.length === 1) {
-    if (metodo !== "DELETE") return error(405, "Método no permitido.");
+  if (partes.length === 1 && partes[0] !== "solicitudes") {
+    if (metodo !== "DELETE") return noPermitido();
     if (!IDENTIFICADOR.test(partes[0])) return error(400, MENSAJE_IDENTIFICADOR);
     const resultado = await llamarMcp(entorno, "/interno/revocar", {
       cuerpo: { grant_id: partes[0], usuario_id: sesion.usuario },
     });
+    if (resultado.ok && resultado.respuesta.ok) return new Response(null, { status: 204 });
     return reenviar(resultado, MENSAJE_CONEXION);
   }
-  return null;
+
+  return error(404, MENSAJE_NO_ENCONTRADO);
 }

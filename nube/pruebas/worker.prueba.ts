@@ -434,10 +434,14 @@ describe("atender", () => {
       expect(m.llamadasContenedor).toHaveLength(1);
     });
 
-    it("un token del MCP no administra conexiones", async () => {
+    it.each([
+      ["DELETE", "/api/conexiones/g1"],
+      ["GET", "/api/conexiones"],
+      ["GET", "/api/conexiones/actividad"],
+    ])("un token del MCP no administra conexiones: %s %s", async (metodo, ruta) => {
       const m = montar();
-      const peticion = new Request("https://app.test/api/conexiones/g1", {
-        method: "DELETE",
+      const peticion = new Request(`https://app.test${ruta}`, {
+        method: metodo,
         headers: { "X-Gastos-Mcp": await firmarMcp() },
       });
       const respuesta = await atenderCon(m, peticion);

@@ -52,12 +52,32 @@ beforeEach(() => {
 
 describe("rutas que no son de este módulo", () => {
   it.each([
-    ["GET", "/api/conexiones/actividad"],
     ["GET", "/api/gastos"],
     ["GET", "/api/conexionesx"],
   ])("devuelve null para %s %s", async (metodo, ruta) => {
     const r = await atenderConexiones(enviar(metodo, ruta), entornoCon(), conTotp(10), AHORA_MS);
     expect(r).toBeNull();
+    expect(llamadas).toHaveLength(0);
+  });
+});
+
+describe("actividad y subrutas desconocidas", () => {
+  it("GET actividad devuelve null para seguir al contenedor", async () => {
+    expect(await atenderConexiones(get("/api/conexiones/actividad"), entornoCon(), conTotp(10), AHORA_MS)).toBeNull();
+    expect(llamadas).toHaveLength(0);
+  });
+
+  it.each([
+    ["POST", "/api/conexiones/actividad"],
+    ["GET", "/api/conexiones/a/b"],
+    ["GET", "/api/conexiones/solicitudes/x/otra"],
+    ["POST", "/api/conexiones/solicitudes/x/aceptar/mas"],
+    ["GET", "/api/conexiones//x"],
+    ["GET", "/api/conexiones/solicitudes"],
+  ])("%s %s: 404 sin llamar al MCP", async (metodo, ruta) => {
+    const r = await atenderConexiones(enviar(metodo, ruta), entornoCon(), conTotp(10), AHORA_MS);
+    expect(r?.status).toBe(404);
+    expect(await r?.json()).toEqual({ detail: "No encontrado." });
     expect(llamadas).toHaveLength(0);
   });
 });
@@ -270,14 +290,23 @@ describe("conexiones del usuario", () => {
     expect(url.searchParams.getAll("usuario_id")).toEqual([USUARIO]);
   });
 
+  it("un 404 del MCP al listar es una lista vacía", async () => {
+    responder = () => json({}, 404);
+    const r = await atenderConexiones(get("/api/conexiones"), entornoCon(), sinTotp, AHORA_MS);
+    expect(r?.status).toBe(200);
+    expect(await r?.json()).toEqual([]);
+  });
+
   it("revoca con el usuario de la sesión", async () => {
+    responder = () => new Response(null, { status: 204 });
     const r = await atenderConexiones(
       enviar("DELETE", "/api/conexiones/grant-1_A", { usuario_id: OTRO_USUARIO }),
       entornoCon(),
       sinTotp,
       AHORA_MS,
     );
-    expect(r?.status).toBe(200);
+    expect(r?.status).toBe(204);
+    expect(await r?.text()).toBe("");
     expect(new URL(llamadas[0].url).pathname).toBe("/interno/revocar");
     expect(llamadas[0].method).toBe("POST");
     expect(cuerpos[0]).toEqual({ grant_id: "grant-1_A", usuario_id: USUARIO });

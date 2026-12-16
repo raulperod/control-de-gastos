@@ -32,14 +32,15 @@ export async function verificarTokenMcp(token: string, llavePublica: string): Pr
     });
     const { exp, iat, sub } = payload;
     // El backend exige enteros; aquí se pide lo mismo para no aceptar lo que él rechazaría.
-    if (!Number.isInteger(exp) || !Number.isInteger(iat)) return INVALIDA;
+    if (typeof exp !== "number" || !Number.isInteger(exp)) return INVALIDA;
+    if (typeof iat !== "number" || !Number.isInteger(iat)) return INVALIDA;
     // Un token con vigencia larga no lo firmó este MCP, aunque la firma sea válida.
-    const vigencia = (exp as number) - (iat as number);
-    if (!Number.isInteger(vigencia) || vigencia <= 0 || vigencia > VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS) {
+    const vigencia = exp - iat;
+    if (vigencia <= 0 || vigencia > VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS) {
       return INVALIDA;
     }
     // jose no rechaza un `iat` futuro; PyJWT sí, más allá del margen.
-    if ((iat as number) > Date.now() / 1000 + MARGEN_SEGUNDOS) return INVALIDA;
+    if (iat > Date.now() / 1000 + MARGEN_SEGUNDOS) return INVALIDA;
     if (typeof sub !== "string" || !UUID_CANONICO.test(sub)) return INVALIDA;
     return { tipo: "valida", usuario: sub };
   } catch {

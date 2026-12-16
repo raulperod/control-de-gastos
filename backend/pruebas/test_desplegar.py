@@ -396,6 +396,49 @@ def test_produccion_se_niega_si_falta_la_llave_publica_en_el_archivo(tmp_path, m
     assert "FINANZAS_LLAVE_PUBLICA_MCP" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "comentario",
+    [
+        f'    // "FINANZAS_LLAVE_PUBLICA_MCP": "{LLAVE_PUBLICA_FICTICIA}",\n',
+        f'    /* "FINANZAS_LLAVE_PUBLICA_MCP": "{LLAVE_PUBLICA_FICTICIA}", */\n',
+        f'    /*\n    "FINANZAS_LLAVE_PUBLICA_MCP": "{LLAVE_PUBLICA_FICTICIA}",\n    */\n',
+    ],
+)
+def test_una_llave_comentada_antes_de_la_real_vacia_no_cuenta(tmp_path, monkeypatch, capsys, comentario):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    (tmp_path / "nube" / "wrangler.produccion.jsonc").write_text(
+        '{\n  "vars": {\n    "FINANZAS_SUPABASE_URL": "https://ejemplo-ficticio.supabase.co",\n'
+        + comentario
+        + '    "FINANZAS_LLAVE_PUBLICA_MCP": ""\n  }\n}\n',
+        encoding="utf-8",
+    )
+    assert desplegar.main(["--entorno", "produccion"]) == 1
+    assert llamados == []
+    assert "FINANZAS_LLAVE_PUBLICA_MCP" in capsys.readouterr().err
+
+
+def test_las_barras_dentro_de_una_cadena_no_son_comentario(tmp_path, monkeypatch):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    (tmp_path / "nube" / "wrangler.produccion.jsonc").write_text(
+        '{ "vars": { "FINANZAS_SUPABASE_URL": "https://ejemplo-ficticio.supabase.co/*x", '
+        f'"FINANZAS_LLAVE_PUBLICA_MCP": "{LLAVE_PUBLICA_FICTICIA}" }} }}\n',
+        encoding="utf-8",
+    )
+    assert desplegar.main(["--entorno", "produccion"]) == 0
+    assert len(llamados) == len(NOMBRES)
+
+
+def test_un_pendiente_en_un_comentario_no_frena_la_publicacion(tmp_path, monkeypatch):
+    llamados = _main_de_produccion(tmp_path, monkeypatch)
+    (tmp_path / "nube-mcp" / "wrangler.produccion.jsonc").write_text(
+        '{\n  // Antes decía PENDIENTE; ya se pegó el id.\n'
+        '  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "0123456789abcdef0123456789abcdef" }]\n}\n',
+        encoding="utf-8",
+    )
+    assert desplegar.main(["--entorno", "produccion"]) == 0
+    assert len(llamados) == len(NOMBRES)
+
+
 def test_produccion_con_kv_y_llave_publica_corre(tmp_path, monkeypatch):
     llamados = _main_de_produccion(tmp_path, monkeypatch)
     assert desplegar.main(["--entorno", "produccion"]) == 0

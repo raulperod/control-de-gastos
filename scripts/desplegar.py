@@ -154,6 +154,30 @@ def comprobar_candados(entorno: Entorno, raiz: Path) -> None:
         )
 
 
+def sin_comentarios(texto: str) -> str:
+    """El JSONC sin ``//`` ni ``/* */``; dentro de una cadena no son comentarios (``"https://…"``)."""
+    salida: list[str] = []
+    i, n = 0, len(texto)
+    while i < n:
+        caracter = texto[i]
+        if caracter == '"':
+            fin = i + 1
+            while fin < n and texto[fin] != '"':
+                fin += 2 if texto[fin] == "\\" else 1
+            salida.append(texto[i : fin + 1])
+            i = fin + 1
+        elif texto.startswith("//", i):
+            fin = texto.find("\n", i)
+            i = n if fin == -1 else fin
+        elif texto.startswith("/*", i):
+            fin = texto.find("*/", i + 2)
+            i = n if fin == -1 else fin + 2
+        else:
+            salida.append(caracter)
+            i += 1
+    return "".join(salida)
+
+
 _LLAVE_PUBLICA_MCP = re.compile(r'"FINANZAS_LLAVE_PUBLICA_MCP"\s*:\s*"((?:[^"\\]|\\.)*)"')
 
 
@@ -164,8 +188,9 @@ def comprobar_configuracion_mcp(entorno: Entorno, raiz: Path) -> None:
     mcp = raiz / "nube-mcp" / "wrangler.produccion.jsonc"
     app = raiz / "nube" / "wrangler.produccion.jsonc"
     try:
-        texto_mcp = mcp.read_text(encoding="utf-8")
-        texto_app = app.read_text(encoding="utf-8")
+        # Un comentario no configura nada: una llave comentada antes de la real vacía no cuenta.
+        texto_mcp = sin_comentarios(mcp.read_text(encoding="utf-8"))
+        texto_app = sin_comentarios(app.read_text(encoding="utf-8"))
     except OSError:
         raise ErrorDelScript("No se pudieron leer los archivos de Wrangler de producción.") from None
     if "PENDIENTE" in texto_mcp:

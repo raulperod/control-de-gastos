@@ -43,6 +43,17 @@ const CAPTURA = [
   "registrar_rendimiento",
 ];
 
+const ADMINISTRACION = [
+  "guardar_tarjeta",
+  "guardar_credito",
+  "guardar_cuenta",
+  "guardar_etiqueta",
+  "guardar_presupuesto",
+  "guardar_meta",
+  "guardar_recurrente",
+  "guardar_preferencias",
+];
+
 const CONFIGURACION = {
   umbral_utilizacion_medio: 30,
   umbral_utilizacion_alto: 70,
@@ -59,13 +70,16 @@ async function listar() {
 }
 
 describe("tools/list", () => {
-  it("registra las quince de lectura con readOnlyHint y las dieciséis de captura sin destructiveHint", async () => {
+  it("registra las cuarenta de la especificación con sus anotaciones", async () => {
     const herramientas = await listar();
-    expect(herramientas.map((h) => h.name).sort()).toEqual([...LECTURA, ...CAPTURA].sort());
+    expect(herramientas).toHaveLength(40);
+    expect(herramientas.map((h) => h.name).sort()).toEqual([...LECTURA, ...CAPTURA, ...ADMINISTRACION, "eliminar"].sort());
     for (const h of herramientas) {
       const esperadas = LECTURA.includes(h.name)
         ? { readOnlyHint: true, openWorldHint: false }
-        : { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+        : h.name === "eliminar"
+          ? { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+          : { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
       expect(h.annotations, h.name).toEqual(esperadas);
       expect(h.description, h.name).toBeTruthy();
     }

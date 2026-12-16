@@ -3,6 +3,7 @@
 // `*_centavos` se recibe como `*` en pesos (texto) y un `<x>_id` de catálogo como `<x>` (id o nombre).
 import { z } from "zod";
 import { ErrorDeHerramienta } from "../errores";
+import type { TipoDeNombre } from "../nombres";
 import type { ContextoHerramienta, Herramienta } from "../tipos";
 
 /** `true` si `AAAA-MM-DD` existe en el calendario (sin 2026-13-01 ni 2026-02-30). */
@@ -93,4 +94,37 @@ export function definir<E extends z.ZodObject>(herramienta: Herramienta<E>): Her
 /** `GET ruta` a la app: solo los datos. */
 export async function leer(contexto: ContextoHerramienta, ruta: string): Promise<unknown> {
   return (await contexto.pedir("GET", ruta)).datos;
+}
+
+/** `{[clave]: id}` de un catálogo dado por id o nombre: nada si se omitió, `null` si se anuló. */
+export async function referenciaDelCuerpo(
+  contexto: ContextoHerramienta,
+  tipo: TipoDeNombre,
+  valor: number | string | null | undefined,
+  clave: string,
+): Promise<Record<string, number | null>> {
+  if (valor === undefined) return {};
+  return { [clave]: valor === null ? null : await contexto.resolver(tipo, valor) };
+}
+
+/** Solo los pares que llegaron (un `null` sí llegó: quita el valor). */
+export function definidos(o: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+}
+
+/** Error que lista los `campos` que faltan en `args` para `para`. */
+export function exigirCampos(args: Record<string, unknown>, campos: readonly string[], para: string): void {
+  const faltan = campos.filter((c) => args[c] === undefined);
+  if (faltan.length) throw new ErrorDeHerramienta(`${para} falta: ${faltan.join(", ")}.`);
+}
+
+/** Error que lista los `campos` de `args` que no caben en esta operación, con su `motivo`. */
+export function rechazarCampos(args: Record<string, unknown>, campos: readonly string[], motivo: string): void {
+  const sobran = campos.filter((c) => args[c] !== undefined);
+  if (sobran.length) throw new ErrorDeHerramienta(`${motivo}: ${sobran.join(", ")}.`);
+}
+
+/** Error si no llegó ningún campo que cambiar. */
+export function exigirAlgunCambio(cambios: Record<string, unknown>): void {
+  if (Object.values(cambios).every((v) => v === undefined)) throw new ErrorDeHerramienta("Indica al menos un campo que cambiar.");
 }

@@ -1020,7 +1020,7 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
 
    ```bat
    cd nube-mcp
-   npx wrangler kv namespace create OAUTH_KV -c wrangler.produccion.jsonc
+   npx wrangler kv namespace create gastos-mcp-oauth -c wrangler.produccion.jsonc
    ```
 
    Copia el `id` que imprime y pégalo en `kv_namespaces` de

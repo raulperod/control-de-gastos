@@ -3,7 +3,8 @@
 import { ErrorDeHerramienta } from "./errores";
 
 const MENSAJE_MONTO = "Escribe el monto en pesos, por ejemplo 1234.56";
-const FORMATO_MONTO = /^\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
+// Con separador de miles, el primer grupo no empieza en cero: «0,001» no es un monto.
+const FORMATO_MONTO = /^\$?(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/;
 
 /** Centavos de un texto sin signo con el formato de `FORMATO_MONTO`; `null` si no lo tiene. */
 function centavosDe(limpio: string): bigint | null {

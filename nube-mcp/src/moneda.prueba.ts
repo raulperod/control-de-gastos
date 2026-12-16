@@ -26,6 +26,7 @@ describe("aCentavos", () => {
   it.each([
     "350,5", "-5", "0", "0.00", "1.234", "1e3", "", "abc", "12,34.00", "$", "1,23", "99999999999999999999",
     "350.", ".5", "+350", "1,2345", "1.005", "٣٥٠", "３５０", "35٠.00",
+    "0,001", "0,000", "01,000", "000,000.50", "1,000,00", ",000", "1,,000",
   ])(
     "rechaza %j con el formato esperado",
     (texto) => {
@@ -47,7 +48,7 @@ describe("saldoACentavos", () => {
     expect(saldoACentavos(texto)).toBe(esperado);
   });
 
-  it.each(["250,5", "--5", "1e3", "", "1.234", "- 5", "99999999999999999999"])("rechaza %j", (texto) => {
+  it.each(["250,5", "--5", "1e3", "", "1.234", "- 5", "99999999999999999999", "-0,001", "01,000"])("rechaza %j", (texto) => {
     expect(() => saldoACentavos(texto)).toThrow("Escribe el saldo en pesos, por ejemplo 1234.56 o -250");
   });
 });

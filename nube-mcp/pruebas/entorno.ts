@@ -88,12 +88,18 @@ export interface EntornoDePrueba {
   kv: KvEnMemoria;
   /** «LIMITADOR llave» de cada consulta a un limitador, en orden. */
   limites: string[];
+  /** «MÉTODO /ruta» de cada llamada a la app (Service Binding `APP`), en orden. */
+  llamadasApp: string[];
+  /** Respuestas de la app por «MÉTODO /ruta»; lo demás responde 404. Se pueden agregar después. */
+  rutasApp: Record<string, () => Response>;
 }
 
 /** `Env` de prueba; `rechazar` lista los limitadores que dicen que no. */
 export function entornoDePrueba(rechazar: string[] = []): EntornoDePrueba {
   const kv = new KvEnMemoria();
   const limites: string[] = [];
+  const llamadasApp: string[] = [];
+  const rutasApp: Record<string, () => Response> = {};
   const limitador = (nombre: string) => ({
     limit: async ({ key }: { key: string }) => {
       limites.push(`${nombre} ${key}`);
@@ -102,13 +108,20 @@ export function entornoDePrueba(rechazar: string[] = []): EntornoDePrueba {
   });
   const env = {
     OAUTH_KV: kv,
-    APP: { fetch: async () => new Response("No", { status: 404 }) },
+    APP: {
+      fetch: async (entrada: RequestInfo, init?: RequestInit) => {
+        const peticion = new Request(entrada, init);
+        const llamada = `${peticion.method} ${new URL(peticion.url).pathname}`;
+        llamadasApp.push(llamada);
+        return rutasApp[llamada]?.() ?? new Response("No", { status: 404 });
+      },
+    },
     URL_APP: URL_APP_PRUEBA,
     URL_MCP: URL_MCP_PRUEBA,
     MCP_INTERNO: SECRETO_PRUEBA,
     ...Object.fromEntries(LIMITADORES.map((n) => [n, limitador(n)])),
   } as unknown as Env;
-  return { env, kv, limites };
+  return { env, kv, limites, llamadasApp, rutasApp };
 }
 
 /** Contexto de ejecución mínimo: las promesas de `waitUntil` se esperan con `pendientes`. */

@@ -132,6 +132,62 @@ describe("límites y conexión", () => {
     expect(llamadas).toEqual([]);
   });
 
+  const GASTO = { monto: "350", descripcion: "Supermercado Ejemplo", metodo_pago: "efectivo" };
+
+  it.each([["LIMITE_APP_ESCRITURA"], ["LIMITE_USUARIO_ESCRITURA"]])(
+    "%s agotado → registrar_gasto y eliminar dan 429 con Retry-After 60 sin llamar a la app",
+    async (limitador) => {
+      const { env, llamadas } = await entornoMcp({}, [limitador]);
+      for (const [nombre, args] of [
+        ["registrar_gasto", GASTO],
+        ["eliminar", { tipo: "gasto", id: 21 }],
+      ] as const) {
+        const r = await llamar(env, nombre, args);
+        expect(r.estado, nombre).toBe(429);
+        expect(r.encabezados.get("Retry-After"), nombre).toBe("60");
+        expect(r.mensaje.error.message).toBe("Llegaste al límite de uso; intenta de nuevo en 60 segundos");
+      }
+      expect(llamadas).toEqual([]);
+    },
+  );
+
+  it("borrar cuenta contra los limitadores de escritura, con las llaves de app y de usuario", async () => {
+    const { env, limites } = await entornoMcp({}, ["LIMITE_APP_ESCRITURA"]);
+    await llamar(env, "eliminar", { tipo: "gasto", id: 21 });
+    expect(limites.sort()).toEqual([`LIMITE_APP_ESCRITURA ${USUARIO}:grant1`, `LIMITE_USUARIO_ESCRITURA ${USUARIO}`]);
+  });
+
+  it("los cubos de lectura y escritura son independientes", async () => {
+    const escrituraAgotada = await entornoMcp(
+      { "GET /api/configuracion": json(CONFIGURACION), "GET /api/etiquetas": json([]) },
+      ["LIMITE_APP_ESCRITURA", "LIMITE_USUARIO_ESCRITURA"],
+    );
+    const lectura = await llamar(escrituraAgotada.env, "ver_etiquetas_y_preferencias");
+    expect(lectura.estado).toBe(200);
+    expect(lectura.esError, lectura.texto).toBe(false);
+    expect(escrituraAgotada.limites.every((l) => l.startsWith("LIMITE_APP_LECTURA") || l.startsWith("LIMITE_USUARIO_LECTURA"))).toBe(true);
+
+    const lecturaAgotada = await entornoMcp(
+      { "POST /api/gastos": json({ id: 3, fecha: "2026-12-15", descripcion: "Supermercado Ejemplo", monto_centavos: 35000, metodo_pago: "efectivo", etiquetas: [] }, 201) },
+      ["LIMITE_APP_LECTURA", "LIMITE_USUARIO_LECTURA"],
+    );
+    const escritura = await llamar(lecturaAgotada.env, "registrar_gasto", GASTO);
+    expect(escritura.estado).toBe(200);
+    expect(escritura.esError, escritura.texto).toBe(false);
+    expect(lecturaAgotada.llamadas).toContain("POST /api/gastos");
+  });
+
+  it("un permiso denegado no consume cupo", async () => {
+    const { env, limites, llamadas } = await entornoMcp({});
+    const soloLeer: PropsMcp = { ...TODOS, permisos: ["gastos:leer"] };
+    const escribir = await llamar(env, "registrar_gasto", GASTO, soloLeer);
+    expect(escribir.texto).toBe("Esta conexión no tiene permiso para escribir.");
+    const borrar = await llamar(env, "eliminar", { tipo: "gasto", id: 21 }, soloLeer);
+    expect(borrar.texto).toBe("Esta conexión no tiene permiso para borrar.");
+    expect(limites).toEqual([]);
+    expect(llamadas).toEqual([]);
+  });
+
   it("la app responde 401 → HTTP 401 con WWW-Authenticate", async () => {
     const { env } = await entornoMcp({ "GET /api/dashboard": json({ detail: "No autorizado" }, 401) });
     const r = await llamar(env, "resumen_del_mes");

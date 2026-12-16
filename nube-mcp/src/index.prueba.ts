@@ -1,6 +1,7 @@
 // El Worker completo, con el proveedor OAuth real sobre un KV en memoria: descubrimiento,
 // registro, autorización, rutas internas, canje del código, `/mcp` y límites por IP.
 import { getOAuthApi } from "@cloudflare/workers-oauth-provider";
+import { exportJWK, generateKeyPair } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OTRO_USUARIO,
@@ -537,5 +538,153 @@ describe("límites por IP", () => {
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("60");
     expect(leer).not.toHaveBeenCalled();
+  });
+});
+
+// --- Revocar a mitad, vigencia del token y renovación -------------------------------------------
+
+const GASTO_CREADO = {
+  id: 3,
+  fecha: "2026-12-15",
+  descripcion: "Supermercado Ejemplo",
+  monto_centavos: 35000,
+  metodo_pago: "efectivo",
+  tarjeta_id: null,
+  cuenta_id: null,
+  etiquetas: [],
+};
+
+async function conLlaveInterna(env: Env): Promise<void> {
+  const par = await generateKeyPair("EdDSA", { crv: "Ed25519", extractable: true });
+  env.LLAVE_PRIVADA_INTERNA = JSON.stringify(await exportJWK(par.privateKey));
+}
+
+function llamadaHerramienta(token: string, nombre: string, args: Record<string, unknown>): Request {
+  return new Request(RECURSO, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": "tools/call",
+      "Mcp-Name": nombre,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: nombre,
+        arguments: args,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+}
+
+const registrarGasto = (token: string) =>
+  llamadaHerramienta(token, "registrar_gasto", {
+    monto: "350",
+    descripcion: "Supermercado Ejemplo",
+    metodo_pago: "efectivo",
+  });
+
+/** Registro, autorización, aceptación y canje, con el token de renovación. */
+async function conectarCompleto(env: Env, permisos: string[] = TODOS.split(" ")) {
+  const cliente = await registrar(env);
+  const { solicitud, verificador } = await autorizar(env, cliente);
+  const { cuerpo } = await decidir(env, solicitud!, true, permisos);
+  const codigo = new URL(cuerpo!.redireccion).searchParams.get("code")!;
+  const tokens = await canjear(env, cliente, codigo, verificador);
+  return { cliente, codigo, verificador, ...tokens };
+}
+
+function peticionToken(campos: Record<string, string>): Request {
+  return new Request(`${URL_MCP_PRUEBA}/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(campos),
+  });
+}
+
+const renovar = (env: Env, cliente: string, refresh: string) =>
+  pedir(env, peticionToken({ grant_type: "refresh_token", refresh_token: refresh, client_id: cliente, resource: RECURSO }));
+
+describe("revocar a mitad de una conversación", () => {
+  it("registrar_gasto 200 → revocar → el mismo token da 401 sin tocar la app; el refresh da invalid_grant", async () => {
+    const { env, llamadasApp, rutasApp } = entornoDePrueba();
+    await conLlaveInterna(env);
+    rutasApp["POST /api/gastos"] = () => Response.json(GASTO_CREADO, { status: 201 });
+    const { cliente, access_token, refresh_token } = await conectarCompleto(env);
+
+    const primera = await pedir(env, registrarGasto(access_token));
+    expect(primera.status).toBe(200);
+    expect(llamadasApp).toEqual(["POST /api/gastos"]);
+
+    const lista = await pedir(env, interno(`/interno/conexiones?usuario_id=${USUARIO}`));
+    const [{ grant_id }] = (await lista.json()) as Array<{ grant_id: string }>;
+    const revocada = await pedir(env, interno("/interno/revocar", { cuerpo: { grant_id, usuario_id: USUARIO } }));
+    expect(revocada.status).toBe(204);
+
+    const antes = llamadasApp.length;
+    const segunda = await pedir(env, registrarGasto(access_token));
+    expect(segunda.status).toBe(401);
+    expect(segunda.headers.get("WWW-Authenticate")).toContain("Bearer");
+    expect(segunda.headers.get("WWW-Authenticate")).toContain(`${URL_MCP_PRUEBA}/.well-known/oauth-protected-resource/mcp`);
+    expect(llamadasApp.length).toBe(antes);
+
+    const r = await renovar(env, cliente, refresh_token);
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: string }).error).toBe("invalid_grant");
+  });
+});
+
+describe("vigencia y renovación del token", () => {
+  it("a los 3601 s el token de acceso ya no sirve en /mcp", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 15, 18, 0, 0)));
+    const { env } = entornoDePrueba();
+    const { access_token } = await conectarCompleto(env);
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 15, 18, 59, 59)));
+    expect((await llamarMcp(env, access_token)).status).toBe(200);
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 15, 19, 0, 1)));
+    const vencido = await llamarMcp(env, access_token);
+    expect(vencido.status).toBe(401);
+    expect(vencido.headers.get("WWW-Authenticate")).toContain("Bearer");
+  });
+
+  it("la renovación conserva exactamente los permisos concedidos, no los pedidos", async () => {
+    const { env } = entornoDePrueba();
+    const { cliente, refresh_token, scope } = await conectarCompleto(env, ["gastos:leer", "gastos:escribir"]);
+    expect(scope).toBe("gastos:leer gastos:escribir");
+    const r = await renovar(env, cliente, refresh_token);
+    expect(r.status).toBe(200);
+    const nuevo = (await r.json()) as { access_token: string; scope: string };
+    expect(nuevo.scope).toBe("gastos:leer gastos:escribir");
+    const resumen = await getOAuthApi(opcionesDelProveedor(env), env).unwrapToken<PropsMcp>(nuevo.access_token);
+    expect(resumen?.scope).toEqual(["gastos:leer", "gastos:escribir"]);
+    expect(resumen?.grant.props.permisos).toEqual(["gastos:leer", "gastos:escribir"]);
+  });
+
+  it("el código de autorización no se puede canjear dos veces", async () => {
+    const { env } = entornoDePrueba();
+    const { cliente, codigo, verificador } = await conectarCompleto(env);
+    const r = await pedir(
+      env,
+      peticionToken({
+        grant_type: "authorization_code",
+        code: codigo,
+        redirect_uri: REDIRECCION,
+        client_id: cliente,
+        code_verifier: verificador,
+        resource: RECURSO,
+      }),
+    );
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: string }).error).toBe("invalid_grant");
   });
 });

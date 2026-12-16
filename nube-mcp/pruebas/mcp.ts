@@ -23,6 +23,8 @@ export interface EntornoMcp {
   llamadas: string[];
   /** Cuerpo JSON (ya interpretado) de la llamada `"MÉTODO /ruta?consulta"`; la última si se repitió. */
   cuerpo(llamada: string): unknown;
+  /** «LIMITADOR llave» de cada consulta a un limitador, en orden. */
+  limites: string[];
 }
 
 let llave: Promise<string> | undefined;
@@ -38,7 +40,7 @@ export const json = (cuerpo: unknown, estado = 200) => () =>
 
 /** `Env` de prueba con la app falsa; `rechazar` lista los limitadores que dicen que no. */
 export async function entornoMcp(rutas: Rutas, rechazar: string[] = []): Promise<EntornoMcp> {
-  const { env } = entornoDePrueba(rechazar);
+  const { env, limites } = entornoDePrueba(rechazar);
   const llamadas: string[] = [];
   const cuerpos = new Map<string, unknown>();
   env.LLAVE_PRIVADA_INTERNA = await llavePrivada();
@@ -55,7 +57,7 @@ export async function entornoMcp(rutas: Rutas, rechazar: string[] = []): Promise
       return responder(peticion);
     },
   } as unknown as Fetcher;
-  return { env, llamadas, cuerpo: (llamada) => cuerpos.get(llamada) };
+  return { env, llamadas, cuerpo: (llamada) => cuerpos.get(llamada), limites };
 }
 
 const META = {

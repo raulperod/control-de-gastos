@@ -167,3 +167,94 @@ def test_permiso_para():
     assert permiso_para("POST") == "gastos:escribir"
     assert permiso_para("PUT") == "gastos:escribir"
     assert permiso_para("DELETE") == "gastos:borrar"
+
+
+# --- La lista cerrada, entrada por entrada, contra la aplicación real ---------------------------
+
+_VERBO = {"gastos:leer": "leer", "gastos:escribir": "escribir", "gastos:borrar": "borrar"}
+_VALORES_DE_RUTA = {"fecha_corte": "2026-08-20"}
+# Sin identidad: no pasan por ``usuario_actual`` y responden igual a cualquiera.
+RUTAS_PUBLICAS = {("GET", "/api/estado")}
+MENSAJE_NO_DISPONIBLE = "Esta acción no está disponible para apps conectadas."
+
+
+def _concreta(plantilla: str) -> str:
+    """La ruta con cada parámetro sustituido por un valor de su tipo (un id, o una fecha)."""
+    partes = []
+    for parte in plantilla.split("/"):
+        if parte.startswith("{") and parte.endswith("}"):
+            parte = _VALORES_DE_RUTA.get(parte[1:-1], "1")
+        partes.append(parte)
+    return "/".join(partes)
+
+
+def _cuerpo(metodo: str) -> dict | None:
+    return {} if metodo in ("POST", "PUT") else None
+
+
+ENTRADAS = sorted(RUTAS_MCP)
+
+
+@pytest.mark.parametrize(("metodo", "ruta"), ENTRADAS, ids=[f"{m} {r}" for m, r in ENTRADAS])
+def test_cada_ruta_de_la_lista_exige_el_permiso_de_su_metodo(cliente_mcp, metodo, ruta):
+    permiso = permiso_para(metodo)
+    respuesta = cliente_mcp(TODOS - {permiso}).request(metodo, _concreta(ruta), json=_cuerpo(metodo))
+    assert respuesta.status_code == 403, respuesta.text
+    assert respuesta.json()["detail"] == f"Esta conexión no tiene permiso para {_VERBO[permiso]}."
+
+
+@pytest.mark.parametrize(("metodo", "ruta"), ENTRADAS, ids=[f"{m} {r}" for m, r in ENTRADAS])
+def test_cada_ruta_de_la_lista_pasa_con_el_permiso_de_su_metodo(cliente_mcp, metodo, ruta):
+    respuesta = cliente_mcp({permiso_para(metodo)}).request(metodo, _concreta(ruta), json=_cuerpo(metodo))
+    # Puede ser 200, 404 o 422 según los datos; nunca un rechazo de identidad ni una falla.
+    assert respuesta.status_code not in (401, 403, 500), respuesta.text
+
+
+def _fuera_de_la_lista() -> list[tuple[str, str]]:
+    return sorted(
+        (metodo.upper(), ruta)
+        for ruta, metodos in aplicacion.openapi()["paths"].items()
+        for metodo in metodos
+        if (metodo.upper(), ruta) not in RUTAS_MCP and (metodo.upper(), ruta) not in RUTAS_PUBLICAS
+    )
+
+
+FUERA = _fuera_de_la_lista()
+
+
+def test_hay_rutas_fuera_de_la_lista():
+    # Respaldo, exportación, conexiones y la caja de ahorro nueva, por lo menos.
+    assert len(FUERA) >= 9
+
+
+@pytest.mark.parametrize(("metodo", "ruta"), FUERA, ids=[f"{m} {r}" for m, r in FUERA])
+def test_toda_ruta_fuera_de_la_lista_da_403(cliente_mcp, metodo, ruta):
+    respuesta = cliente_mcp(TODOS).request(metodo, _concreta(ruta), json=_cuerpo(metodo))
+    assert respuesta.status_code == 403, respuesta.text
+    assert respuesta.json()["detail"] == MENSAJE_NO_DISPONIBLE
+
+
+def test_las_rutas_publicas_no_piden_identidad(cliente_mcp):
+    for metodo, ruta in RUTAS_PUBLICAS:
+        assert cliente_mcp(TODOS).request(metodo, ruta).status_code == 200
+
+
+@pytest.mark.parametrize("metodo", ["PATCH", "HEAD", "OPTIONS", "TRACE"])
+@pytest.mark.parametrize("ruta", ["/api/gastos", "/api/gastos/1", "/api/respaldo", "/api/no-existe"])
+def test_metodos_sin_permiso_nunca_dan_500(cliente_mcp, metodo, ruta):
+    respuesta = cliente_mcp(TODOS).request(metodo, ruta)
+    assert respuesta.status_code < 500, respuesta.text
+    assert respuesta.status_code not in (200, 201, 204)
+
+
+def test_escribir_y_borrar_con_permiso(cliente_mcp):
+    cliente = cliente_mcp(TODOS)
+    creado = cliente.post("/api/gastos", json=GASTO)
+    assert creado.status_code == 201, creado.text
+    gasto_id = creado.json()["id"]
+    editado = cliente.put(f"/api/gastos/{gasto_id}", json={**GASTO, "descripcion": "Farmacia Ejemplo"})
+    assert editado.status_code == 200, editado.text
+    assert editado.json()["descripcion"] == "Farmacia Ejemplo"
+    borrado = cliente.delete(f"/api/gastos/{gasto_id}")
+    assert borrado.status_code in (200, 204), borrado.text
+    assert cliente.get(f"/api/gastos/{gasto_id}").status_code == 404

@@ -1054,6 +1054,11 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
    ```bat
    backend\.venv\Scripts\python.exe scripts\desplegar.py --entorno produccion
    ```
+
+   El script se niega antes de publicar nada si el árbol tiene cambios sin commit, si la rama no es
+   `nube` ni `master`, si `nube-mcp\wrangler.produccion.jsonc` aún dice `PENDIENTE` (paso 1) o si
+   `FINANZAS_LLAVE_PUBLICA_MCP` está vacía en `nube\wrangler.produccion.jsonc` (paso 5). Antes de
+   publicar, lleva el trabajo a una de esas ramas.
 7. **Comprobar Access.** `mcp-gastos.raulperod.com` **no** debe estar detrás de Cloudflare Access (lo
    llaman las apps de IA desde internet); `gastos.raulperod.com/conectar` **sí**:
 
@@ -1068,8 +1073,12 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
    conectarse; revisa la aplicación de Access en Zero Trust.
 8. **Conectar Claude** con [mcp.md](mcp.md) y probar con una lectura (`gasto_del_mes`).
 
-Para rotar las llaves se repite el paso 3 y el 5 y se vuelve a publicar; las conexiones existentes
-siguen valiendo porque la llave solo firma el token interno de 60 s.
+Para rotar las llaves se repite el paso 3 y el 5 y se vuelve a publicar (paso 6, desde `nube` o
+`master`). Las conexiones existentes siguen valiendo porque la llave solo firma el token interno de
+60 s, **pero** el `secret put` del paso 3 cambia la privada de `gastos-mcp` al instante, y la app
+sigue verificando con la pública anterior hasta que se publica la nueva: en esa ventana toda
+herramienta responde 401 y el cliente pide reconectar. Haz los pasos 3, 5 y 6 seguidos, sin pausas
+y en un momento sin uso.
 
 ### Costos y revisión
 

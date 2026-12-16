@@ -5,7 +5,7 @@ capturar, pagar, administrar y borrar en la app, con tu cuenta y sin que le des 
 los mismos servicios y la misma seguridad por persona (RLS) que la interfaz.
 
 - **Dirección del servidor:** `https://mcp-gastos.raulperod.com/mcp`. Está también en
-  **Ajustes > Apps conectadas > Conectar una IA**, con el botón **Copiar dirección**.
+  **Ajustes > Apps conectadas > Conectar una app**, con el botón **Copiar dirección**.
 - **Cómo se autoriza:** OAuth 2.1 con PKCE. Aceptas en la app con tu sesión y el código de tu app
   autenticadora (TOTP).
 - **Protocolo:** MCP, Streamable HTTP.
@@ -96,8 +96,8 @@ custom connectors using remote MCP»). Claude cambia su interfaz seguido: si alg
    y pulsa **Continue**.
 4. En **Sign-in method** elige **OAuth** y pulsa **Add** y luego **Connect**. Se abre esta app en
    el navegador.
-5. Revisa el nombre de la app, la dirección de redirección y los permisos, escribe el código de tu
-   app autenticadora y pulsa **Aceptar**.
+5. Revisa el destino (a quién se entrega el acceso), el nombre que declara la app y los permisos;
+   pulsa **Continuar**, escribe el código de tu app autenticadora y pulsa **Confirmar y aceptar**.
 6. En un chat, pulsa **+** y luego **Connectors**, y activa Control de gastos.
 
 **Team y Enterprise:** un propietario lo agrega en **Organization settings > Connectors > Add >
@@ -122,17 +122,24 @@ Un cliente que no sepa OAuth no puede usarse: no hay llaves de API.
 
 Está en `https://gastos.raulperod.com/conectar`, detrás de Cloudflare Access, y siempre pide el
 código de tu app autenticadora al aceptar (con sesión de verificación en dos pasos reciente).
-**Mira la dirección de redirección completa**: debe ser la de la app que crees estar autorizando. Si
-no la reconoces, pulsa **Rechazar**. La solicitud vence a los 10 minutos.
+**Mira el destino** (protocolo y anfitrión, arriba de todo): es a quien se entrega el acceso y debe ser
+la app que crees estar autorizando. El nombre lo escribe la propia app al registrarse y puede ser falso:
+cualquiera puede registrar un cliente llamado «Claude» que devuelva el código a su propio servidor. Si
+el destino no lo reconoces, pulsa **Rechazar**. La pantalla avisa si el destino abre una app instalada
+en tu equipo o si no usa conexión segura. La solicitud vence a los 10 minutos.
 
 ## Ver y revocar apps
 
 En la app: **Ajustes > Apps conectadas**. Ahí ves cada app, sus permisos, cuándo la autorizaste y su
-último uso. **Revocar** corta el acceso al instante: la siguiente llamada de esa IA pide reconectar.
-Debajo está **Actividad** (las últimas 50 escrituras) y **Conectar una IA**.
+último uso (aproximado: se anota como mucho una vez por hora). **Revocar** corta el acceso al
+instante: la siguiente llamada de esa app pide reconectar. Debajo está **Actividad** (las últimas 50
+escrituras) y **Conectar una app**.
 
 - Cerrar sesión no revoca las apps: se revocan aquí.
 - El token de acceso dura 1 hora y se renueva solo; la renovación vence a los 30 días sin uso.
+- Cada renovación entrega un token de renovación nuevo, pero el anterior **sigue valiendo hasta que se
+  usa el nuevo** (periodo de gracia del proveedor, `workers-oauth-provider`); el de dos renovaciones
+  atrás ya no. Revocar invalida todos.
 
 ## Límites de uso
 
@@ -148,13 +155,15 @@ nuevo en N segundos». También hay un límite por IP en la autorización y el r
 
 Cada escritura o borrado hecho por MCP queda en la bitácora de la app (`bitacora_mcp`): app,
 herramienta, método, tipo y número de registro, **sin montos, textos ni contenidos**. Se conservan las
-últimas 500 por persona y la pantalla muestra 50. Las lecturas no se registran. Autorizar y revocar
-también quedan anotados.
+últimas 500 por persona y la pantalla muestra 50. Las lecturas no se registran, y autorizar o revocar
+una app tampoco: la lista de **Apps conectadas** muestra cuándo se autorizó cada una.
 
 ## Riesgos que debes conocer
 
 - **La IA puede escribir y borrar** dentro de lo que le permitas. Si no lo quieres, quita esos
   permisos al aceptar. Un borrado no se deshace; el respaldo de la app es tu red de seguridad.
+- **Consentimiento con un nombre falso:** el nombre de la app en `/conectar` lo declara la app. Lee el
+  destino antes de aceptar; si no empezaste tú la conexión, recházala.
 - **Inyección de instrucciones:** el texto de tus registros (descripciones, notas, nombres) se le
   entrega a la IA. Un texto hostil podría intentar darle órdenes. Revisa lo que hace tu IA.
 - **Costo:** solo las llamadas a herramientas despiertan el contenedor de la app (regla 8 de

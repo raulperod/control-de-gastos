@@ -48,6 +48,10 @@ es `app/servicios/comunes.py::hoy_local()`, que devuelve la fecha de
 `America/Mexico_City`, no la del servidor. Esto hace que «el paso del tiempo» sea
 probable.
 
+El Worker MCP (`nube-mcp`) no llega al backend para saber la fecha: cuando una herramienta
+no recibe fecha, la calcula `hoyDeLaApp()` de `nube-mcp/src/compacto.ts` con el mismo criterio,
+el «hoy» de `America/Mexico_City`.
+
 ### 5. Arquitectura por capas
 
 ```
@@ -83,7 +87,9 @@ obligatorias, y quien las cambie debe revisar `docs/despliegue.md`:
    p95 bajo 1 s; su costo es por horas encendido.
 2. `sleepAfter = "3m"`: se apaga a los 3 minutos sin peticiones.
 3. Nada despierta al contenedor sin necesidad: la interfaz son archivos estáticos; el
-   Worker responde solo el 401 sin sesión y `/api/estado`; entrar, salir, renovar el
+   Worker responde solo el 401 sin sesión, `/api/estado`, las rutas `/api/conexiones*`
+   (salvo la actividad, que lee la bitácora) y los 401/403 del token interno del MCP, sin
+   despertar al contenedor; entrar, salir, renovar el
    token y recuperar la contraseña van directo a Supabase; no hay monitores externos
    contra la app y el respaldo se hace desde la propia app; el
    frontend conserva `refetchOnWindowFocus: false`, `staleTime` de 30 s y ninguna

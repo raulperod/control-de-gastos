@@ -98,7 +98,8 @@ Flujo:
 5. Si la misma app (mismo `client_id`) ya tenía un grant de ese usuario, se revoca y queda el nuevo.
 
 Rutas internas de `gastos-mcp` (solo por Service Binding, con el encabezado `X-Gastos-Interno` y
-el secreto `MCP_INTERNO`, comparado en tiempo constante; sin él, 404):
+el secreto `MCP_INTERNO`, comparado en tiempo constante; sin él, 404. Una petición con
+`CF-Connecting-IP` llegó de internet y no por el binding: también 404, aunque traiga el secreto):
 
 | Ruta | Uso |
 |---|---|
@@ -113,8 +114,11 @@ Rutas de `control-gastos` para el frontend, todas con sesión `aal2`:
 última sí va al backend (lee la bitácora); las demás se resuelven entre los Workers y no despiertan
 el contenedor.
 
-Cerrar sesión en la app no revoca conexiones. Si la cuenta deja de existir en Supabase, el backend
-responde 401 a su token interno y la herramienta informa «La conexión ya no es válida».
+Cerrar sesión en la app no revoca conexiones. Si la cuenta deja de existir en Supabase, hoy el
+backend no lo detecta con el token interno (no consulta Supabase Auth en cada llamada): las
+escrituras fallan con un error genérico, no con 401, y las lecturas no encuentran datos. Para
+cortar el acceso de verdad, se revocan las conexiones (Ajustes → Apps conectadas) antes de borrar
+la cuenta.
 
 ## 5. Identidad hacia el backend
 
@@ -283,16 +287,22 @@ y la restauración de la app.
 | 400/422 de la API | Error de herramienta con el mensaje en español de la API |
 | 403 por permiso o ruta | «Esta conexión no tiene permiso para borrar», etc. |
 | 404 | «No encontré ese gasto», etc. |
-| Contenedor arrancando | Reintenta hasta 20 s; luego «La app está despertando; intenta de nuevo» |
+| Contenedor arrancando | Una lectura reintenta todo 503 hasta 20 s; una escritura o un borrado solo el 503 con `X-Gastos-Sin-Entrega: 1` (el Worker lo pone cuando la petición seguro no llegó al backend). Al final, «La app está despertando; intenta de nuevo» |
+| 503 sin esa marca, 5xx o red caída en una escritura | «No se pudo confirmar si se guardó. Revisa antes de repetirlo.», sin repetir |
+| Lote JSON-RPC (arreglo) | HTTP 400 con error `-32600`, sin ejecutar nada: un 429 a mitad ocultaría escrituras hechas |
 | Grant revocado o vencido | El proveedor responde 401; el cliente pide reconectar |
 | Falla inesperada | «No se pudo completar; no se cambió nada» sin trazas ni rutas |
 
 ## 12. Interfaz
 
-- **`/conectar`**: tarjeta con el nombre de la app, la dirección de redirección completa
-  resaltada, el aviso «Revisa que sea la app que crees estar autorizando», las tres casillas de
-  permiso, el vencimiento, y los botones **Aceptar** (pide el código TOTP) y **Rechazar**.
-  Estados: cargando, solicitud vencida o inexistente, error.
+- **`/conectar`**: el destino (protocolo y anfitrión de la redirección) como identidad principal,
+  con aviso en texto si no es `https`; la dirección completa; el nombre como «Nombre que declara la
+  app» y el `client_id` como dato secundario; el aviso «Revisa que sea la app que crees estar
+  autorizando»; las tres casillas de permiso («Consultar», «Capturar y editar», «Borrar» con
+  «Irreversible»); el vencimiento en hora de Ciudad de México; **Continuar** (pide el código TOTP,
+  con **Cambiar permisos** y **Confirmar y aceptar**) y **Rechazar**. La redirección solo se sigue
+  si va al destino mostrado. Estados: cargando, solicitud vencida, enlace inválido (con «Ir al
+  Panel»), error, y el resultado si la app no se abre.
 - **Ajustes → Apps conectadas**: cada app con permisos, fecha y último uso, y **Revocar** (con
   confirmación que nombra la app). Estado vacío: cómo conectar una. Debajo, **Actividad**
   (últimas 50 escrituras) y **Conectar una IA**: la dirección con botón **Copiar dirección** y los

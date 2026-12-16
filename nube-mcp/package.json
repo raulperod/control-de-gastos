@@ -1,0 +1,24 @@
+{
+  "name": "gastos-mcp",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Worker de Cloudflare con el servidor MCP de Control de Gastos y su OAuth 2.1",
+  "scripts": {
+    "pruebas": "vitest run",
+    "tipos": "tsc -p tsconfig.json",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.37.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.173.1"
+  }
+}

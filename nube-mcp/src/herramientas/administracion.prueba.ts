@@ -456,6 +456,22 @@ describe("guardar_recurrente", () => {
     expect(cuerpo("PUT /api/gastos-recurrentes/3")).toEqual({ monto_centavos: 64900, cuenta_id: null });
   });
 
+  it("edición de gasto con etiqueta null → etiqueta_id nulo (la quita)", async () => {
+    const { env, cuerpo } = await entorno({
+      "PUT /api/gastos-recurrentes/3": json({ id: 3, descripcion: "Internet Ejemplo", monto_centavos: 59900 }),
+    });
+    const r = await llamar(env, "guardar_recurrente", { tipo: "gasto", plantilla: 3, etiqueta: null });
+    expect(r.esError, r.texto).toBe(false);
+    expect(cuerpo("PUT /api/gastos-recurrentes/3")).toEqual({ etiqueta_id: null });
+  });
+
+  it("un ingreso con etiqueta null → error sin escribir (solo el gasto lleva etiqueta)", async () => {
+    const { env, llamadas } = await entorno({});
+    const r = await llamar(env, "guardar_recurrente", { tipo: "ingreso", plantilla: 9, etiqueta: null });
+    expect(r.esError).toBe(true);
+    expect(llamadas).toEqual([]);
+  });
+
   it("edición de ingreso → PUT /api/ingresos-recurrentes/{id}; monto_2 null iguala las quincenas", async () => {
     const { env, cuerpo } = await entorno({
       "PUT /api/ingresos-recurrentes/9": json({ id: 9, descripcion: "Nómina Ficticia", monto_centavos: 1000000 }),

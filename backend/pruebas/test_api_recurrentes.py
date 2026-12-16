@@ -318,6 +318,17 @@ class TestGastosFijos:
         )
         assert respuesta.status_code == 422
 
+    def test_una_etiqueta_nula_la_quita_y_omitirla_la_conserva(
+        self, cliente, servicio_luz
+    ):
+        ruta = f"/api/gastos-recurrentes/{servicio_luz['id']}"
+        assert servicio_luz["etiqueta_id"] is not None
+        conservada = cliente.put(ruta, json={"monto_centavos": 90_000})
+        assert conservada.json()["etiqueta_id"] == servicio_luz["etiqueta_id"]
+        quitada = cliente.put(ruta, json={"etiqueta_id": None})
+        assert quitada.status_code == 200, quitada.text
+        assert quitada.json()["etiqueta_id"] is None
+
     def test_desactivar_una_plantilla_la_saca_de_los_pendientes(
         self, cliente, servicio_luz
     ):

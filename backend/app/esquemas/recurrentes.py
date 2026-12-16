@@ -105,6 +105,7 @@ class GastoRecurrenteCrear(ModeloEntrada):
 class GastoRecurrenteActualizar(ModeloEntrada):
     descripcion: TextoCorto | None = None
     monto_centavos: MontoCentavos | None = None
+    # Un nulo explícito la quita; omitida se queda.
     etiqueta_id: int | None = None
     activa: bool | None = None
     # Un nulo explícito la quita; omitida se queda.

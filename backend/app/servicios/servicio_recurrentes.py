@@ -185,8 +185,12 @@ def actualizar_gasto_recurrente(
         sesion, GastoRecurrente, plantilla_id, "el gasto recurrente"
     )
     cambios = datos.model_dump(exclude_unset=True)
-    if cambios.get("etiqueta_id") is not None:
-        obtener_o_error(sesion, Etiqueta, cambios["etiqueta_id"], "la etiqueta")
+    # La etiqueta admite nulo, que la quita; omitida se queda.
+    if "etiqueta_id" in cambios:
+        etiqueta_id = cambios.pop("etiqueta_id")
+        if etiqueta_id is not None:
+            obtener_o_error(sesion, Etiqueta, etiqueta_id, "la etiqueta")
+        plantilla.etiqueta_id = etiqueta_id
     # La cuenta admite nulo, que la quita; con crédito nunca lleva una.
     if "cuenta_id" in cambios:
         cuenta_id = cambios.pop("cuenta_id")

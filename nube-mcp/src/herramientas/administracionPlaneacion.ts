@@ -150,7 +150,7 @@ const guardarRecurrente = definir({
     "opcionales. Alta de ingreso: descripcion, monto; tipo_ingreso, periodicidad quincenal (por omisión, días " +
     "dia_pago_1 y dia_pago_2; monto_2 si la segunda quincena es distinta) o mensual (solo dia_pago_1), cuenta. " +
     "fecha_inicio sin ella, hoy. Con plantilla (id o descripción) solo cambian descripcion, monto, activa, " +
-    "cuenta (null la quita) y, en gasto, etiqueta; en ingreso, monto_2 (null iguala las quincenas).",
+    "cuenta (null la quita) y, en gasto, etiqueta (null la quita); en ingreso, monto_2 (null iguala las quincenas).",
   esquema: z.strictObject({
     tipo: z.enum(["gasto", "ingreso"]),
     plantilla: idONombre.optional().describe("Plantilla a corregir, por id o descripción; sin ella, alta"),
@@ -164,7 +164,7 @@ const guardarRecurrente = definir({
     mes_ancla: z.number().int().min(1).max(12).optional().describe("Solo gasto bimestral o anual"),
     metodo_pago: z.enum(["efectivo", "debito", "credito"]).optional().describe("Solo gasto"),
     tarjeta: idONombre.optional().describe("Solo gasto a crédito: tarjeta por id o alias"),
-    etiqueta: idONombre.optional().describe("Solo gasto: etiqueta por id o nombre"),
+    etiqueta: idONombre.nullable().optional().describe("Solo gasto: etiqueta por id o nombre; null la quita"),
     tipo_ingreso: z.enum(["nomina", "bono", "trabajo_extra"]).optional().describe("Solo ingreso"),
     monto_2: monto.nullable().optional().describe("Solo ingreso quincenal: monto de la segunda quincena"),
     dia_pago_1: diaDelMes.optional().describe("Solo ingreso"),

@@ -233,6 +233,19 @@ describe("editar_gasto", () => {
     });
   });
 
+  it("una cuenta con método crédito → el mismo error que registrar_gasto, sin escribir", async () => {
+    const { env, llamadas } = await entorno({ "GET /api/gastos/21": json(GASTO) });
+    const r = await llamar(env, "editar_gasto", { id: 21, cuenta: "Cuenta Ejemplo" });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toBe("Un gasto a crédito no sale de una cuenta: sale el pago a la tarjeta. Quita la cuenta.");
+    expect(llamadas.filter((l) => !l.startsWith("GET"))).toEqual([]);
+
+    const otro = await entorno({ "GET /api/gastos/21": json({ ...GASTO, metodo_pago: "debito", tarjeta_id: null }) });
+    const r2 = await llamar(otro.env, "editar_gasto", { id: 21, metodo_pago: "credito", tarjeta: 4, cuenta: 7 });
+    expect(r2.texto).toBe("Un gasto a crédito no sale de una cuenta: sale el pago a la tarjeta. Quita la cuenta.");
+    expect(otro.llamadas.filter((l) => !l.startsWith("GET"))).toEqual([]);
+  });
+
   it("solo el id → error: no hay nada que cambiar", async () => {
     const { env, llamadas } = await entorno({});
     const r = await llamar(env, "editar_gasto", { id: 21 });

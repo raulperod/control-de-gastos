@@ -49,6 +49,8 @@ function metodoDelGasto(metodo: MetodoPago | undefined, conTarjeta: boolean, por
   return elegido;
 }
 
+const CREDITO_SIN_CUENTA = "Un gasto a crédito no sale de una cuenta: sale el pago a la tarjeta. Quita la cuenta.";
+
 const lineaGasto = (verbo: string, g: Objeto) => {
   const nombres = lista(g.etiquetas ?? []).map((e) => e.nombre).join(", ");
   const medio = `${NOMBRE_METODO[g.metodo_pago] ?? g.metodo_pago}${g.tarjeta_alias ? `, ${g.tarjeta_alias}` : ""}`;
@@ -81,9 +83,7 @@ const registrarGasto = definir({
     if (metodo_pago === "credito" && args.tarjeta === undefined) {
       throw new ErrorDeHerramienta("Un gasto a crédito necesita la tarjeta (id o alias).");
     }
-    if (metodo_pago === "credito" && args.cuenta !== undefined) {
-      throw new ErrorDeHerramienta("Un gasto a crédito no sale de una cuenta: sale el pago a la tarjeta. Quita la cuenta.");
-    }
+    if (metodo_pago === "credito" && args.cuenta !== undefined) throw new ErrorDeHerramienta(CREDITO_SIN_CUENTA);
     const tarjeta_id = args.tarjeta === undefined ? null : await ctx.resolver("tarjeta", args.tarjeta);
     const cuenta = await cuentaDelCuerpo(ctx, args.cuenta);
     const cuerpo = {
@@ -105,7 +105,8 @@ const editarGasto = definir({
   tipo: "escritura",
   descripcion:
     "Corrige un gasto por su id (buscar_gastos lo da): solo los campos que mandes cambian. Pasar a efectivo " +
-    "o débito quita la tarjeta; cuenta null la quita; etiquetas reemplaza la lista completa.",
+    "o débito quita la tarjeta; cuenta null la quita (un gasto a crédito no lleva cuenta); etiquetas reemplaza la " +
+    "lista completa.",
   esquema: z.strictObject({
     id: idRegistro.describe("id del gasto"),
     monto: monto.optional(),
@@ -129,6 +130,7 @@ const editarGasto = definir({
     if (metodo_pago === "credito") {
       tarjeta_id = args.tarjeta === undefined ? (actual.tarjeta_id ?? null) : await ctx.resolver("tarjeta", args.tarjeta);
       if (tarjeta_id === null) throw new ErrorDeHerramienta("Un gasto a crédito necesita la tarjeta (id o alias).");
+      if (args.cuenta !== undefined && args.cuenta !== null) throw new ErrorDeHerramienta(CREDITO_SIN_CUENTA);
     }
     const cuerpo = {
       fecha: args.fecha ?? actual.fecha,

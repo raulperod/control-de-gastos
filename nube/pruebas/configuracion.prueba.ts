@@ -81,14 +81,18 @@ describe("wrangler.produccion.jsonc", () => {
     expect(produccion.services).toEqual([{ binding: "MCP", service: "gastos-mcp" }]);
   });
 
-  it("difiere del ensayo solo en nombre, workers_dev, rutas y el enlace al MCP", () => {
+  it("difiere del ensayo solo en nombre, workers_dev, rutas, el enlace al MCP y su llave pública", () => {
     const sinDiferencias = ({
       name: _n,
       workers_dev: _w,
       routes: _r,
       services: _s,
+      vars,
       ...resto
-    }: Record<string, unknown>) => resto;
+    }: Record<string, unknown>) => {
+      const { FINANZAS_LLAVE_PUBLICA_MCP: _l, ...otras } = vars as Record<string, unknown>;
+      return { ...resto, vars: otras };
+    };
     expect(sinDiferencias(produccion)).toEqual(sinDiferencias(leerConfiguracion("wrangler.jsonc")));
   });
 });

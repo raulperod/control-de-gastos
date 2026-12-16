@@ -35,6 +35,6 @@
     // en local sale de .dev.vars.
     "FINANZAS_SUPABASE_URL": "",
     // JWK pública Ed25519 del servidor MCP; la pone el dueño al publicar. Vacía, todo X-Gastos-Mcp da 401.
-    "FINANZAS_LLAVE_PUBLICA_MCP": ""
+    "FINANZAS_LLAVE_PUBLICA_MCP": "{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"q9kz1sc-6OjkPFleR-1pMK9TxvB-onbMCptgOaOLO1w\"}"
   }
 }

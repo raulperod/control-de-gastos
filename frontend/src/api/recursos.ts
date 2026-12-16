@@ -246,6 +246,7 @@ export const recurrentesApi = {
     datos: {
       descripcion?: string;
       monto_centavos?: number;
+      /** Ausente la deja como está; `null` la quita. */
       etiqueta_id?: number | null;
       activa?: boolean;
       /** Ausente la deja como está; `null` la quita. */

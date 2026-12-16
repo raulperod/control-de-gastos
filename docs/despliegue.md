@@ -1075,6 +1075,20 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
    `WWW-Authenticate`. Si la primera da `302`, Access cubre el dominio del MCP: ninguna IA podrá
    conectarse; revisa la aplicación de Access en Zero Trust.
 8. **Conectar Claude** con [mcp.md](mcp.md) y probar con una lectura (`gasto_del_mes`).
+9. **Revisar el consumo tras publicar** (y al día siguiente, con algo de uso):
+   - **CPU p99 de `gastos-mcp`** en **Workers & Pages > gastos-mcp > Metrics**. El tope es
+     `limits.cpu_ms = 50`: si el p99 se acerca, las peticiones empezarán a cortarse con error, y
+     subir el tope cuesta dinero (regla 8 de `CLAUDE.md`); revisa qué herramienta lo causa antes.
+   - **Clientes registrados en el KV.** Cada app que se registra deja una llave `client:<id>` (es
+     el prefijo de `@cloudflare/workers-oauth-provider`). Cuéntalas desde `nube-mcp`:
+
+     ```bat
+     npx wrangler kv key list --binding OAUTH_KV --prefix client: --remote -c wrangler.produccion.jsonc | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).length))"
+     ```
+
+     Con un solo usuario deberían ser pocas (una por app que conectaste). Muchas más indican
+     registros automáticos de alguien más: el registro es abierto, pero sin consentimiento no da
+     acceso; revisa el límite por IP de `/registro` (`LIMITE_IP_AUTORIZAR`).
 
 Para rotar las llaves se repite el paso 3 y el 5 y se vuelve a publicar (paso 6, desde `nube` o
 `master`). Las conexiones existentes siguen valiendo porque la llave solo firma el token interno de
@@ -1087,8 +1101,8 @@ y en un momento sin uso.
 
 `gastos-mcp` cumple la regla 8: sin contenedor, `limits.cpu_ms = 50`, `observability.enabled = false`,
 `workers_dev = false`, `preview_urls = false`. Solo las llamadas a herramientas despiertan el
-contenedor de la app. En la revisión mensual agrega **Workers & Pages > gastos-mcp > Metrics** y el
-uso del KV.
+contenedor de la app. En la revisión mensual agrega **Workers & Pages > gastos-mcp > Metrics** (con
+el CPU p99) y el uso del KV, con el número de clientes registrados (paso 9 de arriba).
 
 ## Revisión mensual del uso
 

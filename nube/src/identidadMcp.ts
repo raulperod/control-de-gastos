@@ -1,0 +1,48 @@
+import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
+import type { JWK } from "jose";
+
+// Mismos valores que backend/app/identidad_mcp.py: otro algoritmo, emisor y audiencia que
+// el token de Supabase, para que uno nunca se acepte como el otro.
+const ALGORITMOS = ["EdDSA"];
+const TIPO = "gastos-mcp+jwt";
+const EMISOR = "gastos-mcp";
+const AUDIENCIA = "gastos-api";
+const MARGEN_SEGUNDOS = 10;
+const VIGENCIA_SEGUNDOS = 60;
+
+const UUID_CANONICO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type ResultadoMcp = { tipo: "valida"; usuario: string } | { tipo: "invalida" };
+
+const INVALIDA: ResultadoMcp = { tipo: "invalida" };
+
+export async function verificarTokenMcp(token: string, llavePublica: string): Promise<ResultadoMcp> {
+  if (llavePublica.trim() === "") return INVALIDA;
+  try {
+    const encabezado = decodeProtectedHeader(token);
+    if (encabezado.typ !== TIPO || !ALGORITMOS.includes(encabezado.alg ?? "")) return INVALIDA;
+    const llave = await importJWK(JSON.parse(llavePublica) as JWK, "EdDSA");
+    const { payload } = await jwtVerify(token, llave, {
+      issuer: EMISOR,
+      audience: AUDIENCIA,
+      algorithms: ALGORITMOS,
+      typ: TIPO,
+      requiredClaims: ["exp", "iat", "sub"],
+      clockTolerance: MARGEN_SEGUNDOS,
+    });
+    const { exp, iat, sub } = payload;
+    if (typeof exp !== "number" || typeof iat !== "number") return INVALIDA;
+    // Un token con vigencia larga no lo firmó este MCP, aunque la firma sea válida.
+    const vigencia = exp - iat;
+    if (!Number.isInteger(vigencia) || vigencia <= 0 || vigencia > VIGENCIA_SEGUNDOS + MARGEN_SEGUNDOS) {
+      return INVALIDA;
+    }
+    // jose no rechaza un `iat` futuro; PyJWT sí, más allá del margen.
+    if (iat > Date.now() / 1000 + MARGEN_SEGUNDOS) return INVALIDA;
+    if (typeof sub !== "string" || !UUID_CANONICO.test(sub)) return INVALIDA;
+    return { tipo: "valida", usuario: sub };
+  } catch {
+    // Cualquier falla, incluida una llave ilegible, es un token que no se acepta.
+    return INVALIDA;
+  }
+}

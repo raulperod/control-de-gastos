@@ -12,6 +12,21 @@ const SIN_LLAVES = "No se pudo verificar tu sesión. Intenta de nuevo en un mome
 type Par = Awaited<ReturnType<typeof generateKeyPair>>;
 let par: Par;
 let llavesLocales: JWTVerifyGetKey;
+let parMcp: Par;
+let llaveMcpPublica: string;
+const SIN_CONEXION = "La conexión ya no es válida.";
+
+async function firmarMcp(emisor = "gastos-mcp"): Promise<string> {
+  const ahora = Math.floor(Date.now() / 1000);
+  return new SignJWT({ permisos: ["gastos:leer"] })
+    .setProtectedHeader({ alg: "EdDSA", typ: "gastos-mcp+jwt" })
+    .setIssuer(emisor)
+    .setAudience("gastos-api")
+    .setSubject(USUARIO)
+    .setIssuedAt(ahora)
+    .setExpirationTime(ahora + 60)
+    .sign(parMcp.privateKey);
+}
 
 async function firmar(emisor = `${URL_SUPABASE}/auth/v1`, aal = "aal2"): Promise<string> {
   const ahora = Math.floor(Date.now() / 1000);
@@ -26,6 +41,8 @@ async function firmar(emisor = `${URL_SUPABASE}/auth/v1`, aal = "aal2"): Promise
 }
 
 beforeAll(async () => {
+  parMcp = await generateKeyPair("EdDSA", { extractable: true });
+  llaveMcpPublica = JSON.stringify(await exportJWK(parMcp.publicKey));
   par = await generateKeyPair("ES256");
   const jwk = await exportJWK(par.publicKey);
   llavesLocales = createLocalJWKSet({ keys: [{ ...jwk, kid: "llave-1", alg: "ES256", use: "sig" }] });
@@ -45,6 +62,7 @@ function montar(
     urlBaseDatos?: string;
     respuestaContenedor?: () => Response | Promise<Response>;
     llaves?: JWTVerifyGetKey;
+    llaveMcp?: string;
   } = {},
 ): Montaje {
   const montaje = { llamadasAssets: [], llamadasContenedor: [], llamadasLlaves: 0 } as unknown as Montaje;
@@ -59,6 +77,7 @@ function montar(
     CONTENEDOR: {} as Entorno["CONTENEDOR"],
     FINANZAS_SUPABASE_URL: opciones.urlSupabase ?? URL_SUPABASE,
     FINANZAS_URL_BASE_DATOS: opciones.urlBaseDatos ?? "postgresql://ficticia",
+    FINANZAS_LLAVE_PUBLICA_MCP: opciones.llaveMcp ?? llaveMcpPublica,
   };
   montaje.dependencias = {
     llaves: ((cabecera, token) => {
@@ -310,5 +329,63 @@ describe("atender", () => {
     expect(respuesta.headers.get("X-Frame-Options")).toBe("DENY");
     expect(respuesta.headers.get("Content-Security-Policy")).not.toBeNull();
     expect(respuesta.headers.get("Cache-Control")).toBeNull();
+  });
+
+  describe("token interno del MCP", () => {
+    const conMcp = (token: string, extra: Record<string, string> = {}) =>
+      new Request("https://app.test/api/gastos", { headers: { "X-Gastos-Mcp": token, ...extra } });
+
+    it("deja pasar un token interno válido con el encabezado intacto", async () => {
+      const m = montar();
+      const token = await firmarMcp();
+      const respuesta = await atenderCon(m, conMcp(token));
+      expect(respuesta.status).toBe(200);
+      expect(m.llamadasContenedor).toHaveLength(1);
+      expect(m.llamadasContenedor[0].headers.get("X-Gastos-Mcp")).toBe(token);
+      expect(m.llamadasLlaves).toBe(0);
+    });
+
+    it("responde 401 con un token interno inválido sin tocar el contenedor", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, conMcp(await firmarMcp("otro")));
+      expect(respuesta.status).toBe(401);
+      expect(await respuesta.json()).toEqual({ detail: SIN_CONEXION });
+      expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
+      expect(m.llamadasContenedor).toHaveLength(0);
+    });
+
+    it("responde 401 con cualquier token interno si la llave está vacía", async () => {
+      for (const llaveMcp of ["", undefined]) {
+        const m = montar({ llaveMcp });
+        if (llaveMcp === undefined) delete m.entorno.FINANZAS_LLAVE_PUBLICA_MCP;
+        const respuesta = await atenderCon(m, conMcp(await firmarMcp()));
+        expect(respuesta.status).toBe(401);
+        expect(await respuesta.json()).toEqual({ detail: SIN_CONEXION });
+        expect(m.llamadasContenedor).toHaveLength(0);
+      }
+    });
+
+    it("responde 401 con los dos encabezados a la vez sin elegir uno", async () => {
+      const m = montar();
+      const peticion = conMcp(await firmarMcp(), { Authorization: `Bearer ${await firmar()}` });
+      const respuesta = await atenderCon(m, peticion);
+      expect(respuesta.status).toBe(401);
+      expect(await respuesta.json()).toEqual({ detail: SIN_CONEXION });
+      expect(m.llamadasContenedor).toHaveLength(0);
+    });
+
+    it("el encabezado vacío cuenta como presente y responde 401", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, conMcp(""));
+      expect(respuesta.status).toBe(401);
+      expect(m.llamadasContenedor).toHaveLength(0);
+    });
+
+    it("sin el encabezado sigue el flujo de la sesión", async () => {
+      const m = montar();
+      const respuesta = await atenderCon(m, conToken(await firmar()));
+      expect(respuesta.status).toBe(200);
+      expect(m.llamadasContenedor).toHaveLength(1);
+    });
   });
 });

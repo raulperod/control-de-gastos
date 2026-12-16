@@ -1,7 +1,7 @@
 import { Container } from "@cloudflare/containers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ESPERA_ARRANQUE_MS, PUERTO_CONTENEDOR } from "../src/ajustesContenedor";
-import { ContenedorApi } from "../src/contenedor";
+import { ContenedorApi, variablesDe } from "../src/contenedor";
 
 type Estado = "healthy" | "stopped" | "running";
 
@@ -60,5 +60,24 @@ describe("ContenedorApi.fetch", () => {
     });
     await expect(instancia.fetch(new Request("https://app.test/api/gastos"))).rejects.toThrow("sin puerto");
     expect(reenviar).not.toHaveBeenCalled();
+  });
+});
+
+describe("variablesDe", () => {
+  const construir = (extra: Record<string, string>) =>
+    variablesDe({
+      FINANZAS_URL_BASE_DATOS: "postgresql://ficticia",
+      FINANZAS_SUPABASE_URL: "https://abc.supabase.co",
+      ...extra,
+    });
+
+  it("pasa FINANZAS_LLAVE_PUBLICA_MCP al contenedor cuando existe", () => {
+    expect(construir({ FINANZAS_LLAVE_PUBLICA_MCP: '{"kty":"OKP"}' })).toMatchObject({
+      FINANZAS_LLAVE_PUBLICA_MCP: '{"kty":"OKP"}',
+    });
+  });
+
+  it("no la pasa cuando está vacía", () => {
+    expect(construir({ FINANZAS_LLAVE_PUBLICA_MCP: "" })).not.toHaveProperty("FINANZAS_LLAVE_PUBLICA_MCP");
   });
 });

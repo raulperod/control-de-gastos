@@ -31,6 +31,8 @@
   "vars": {
     // La llena scripts/desplegar.py --entorno produccion con --var desde frontend/.env.produccion.local;
     // en local sale de .dev.vars.
-    "FINANZAS_SUPABASE_URL": ""
+    "FINANZAS_SUPABASE_URL": "",
+    // JWK pública Ed25519 del servidor MCP; la pone el dueño al publicar. Vacía, todo X-Gastos-Mcp da 401.
+    "FINANZAS_LLAVE_PUBLICA_MCP": ""
   }
 }

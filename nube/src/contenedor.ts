@@ -5,6 +5,17 @@ export interface VariablesDelContenedor {
   FINANZAS_URL_BASE_DATOS: string;
   FINANZAS_SUPABASE_URL: string;
   FINANZAS_URL_LLAVES?: string;
+  FINANZAS_LLAVE_PUBLICA_MCP?: string;
+}
+
+export function variablesDe(env: VariablesDelContenedor): Record<string, string> {
+  const variables: Record<string, string> = {
+    FINANZAS_URL_BASE_DATOS: env.FINANZAS_URL_BASE_DATOS,
+    FINANZAS_SUPABASE_URL: env.FINANZAS_SUPABASE_URL,
+  };
+  if (env.FINANZAS_URL_LLAVES) variables.FINANZAS_URL_LLAVES = env.FINANZAS_URL_LLAVES;
+  if (env.FINANZAS_LLAVE_PUBLICA_MCP) variables.FINANZAS_LLAVE_PUBLICA_MCP = env.FINANZAS_LLAVE_PUBLICA_MCP;
+  return variables;
 }
 
 export class ContenedorApi extends Container<VariablesDelContenedor> {
@@ -15,12 +26,7 @@ export class ContenedorApi extends Container<VariablesDelContenedor> {
 
   constructor(ctx: ConstructorParameters<typeof Container>[0], env: VariablesDelContenedor) {
     super(ctx, env);
-    const variables: Record<string, string> = {
-      FINANZAS_URL_BASE_DATOS: env.FINANZAS_URL_BASE_DATOS,
-      FINANZAS_SUPABASE_URL: env.FINANZAS_SUPABASE_URL,
-    };
-    if (env.FINANZAS_URL_LLAVES) variables.FINANZAS_URL_LLAVES = env.FINANZAS_URL_LLAVES;
-    this.envVars = variables;
+    this.envVars = variablesDe(env);
   }
 
   // `containerFetch` espera 20 s fijos y no deja cambiarlo; se arranca antes con plazo propio.

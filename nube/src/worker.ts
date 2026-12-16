@@ -2,7 +2,9 @@ import { getContainer } from "@cloudflare/containers";
 import type { JWTVerifyGetKey } from "jose";
 import { ContenedorApi } from "./contenedor";
 import { conEncabezadosDeSeguridad } from "./encabezados";
+import { verificarTokenMcp } from "./identidadMcp";
 import { llavesRemotas, verificarSesion } from "./sesion";
+import type { ResultadoSesion } from "./sesion";
 
 export { ContenedorApi };
 
@@ -12,6 +14,7 @@ export interface Entorno {
   FINANZAS_SUPABASE_URL: string;
   FINANZAS_URL_BASE_DATOS: string;
   FINANZAS_URL_LLAVES?: string;
+  FINANZAS_LLAVE_PUBLICA_MCP?: string;
 }
 
 export interface Dependencias {
@@ -22,6 +25,7 @@ export interface Dependencias {
 const MENSAJE_SIN_SESION = "Inicia sesión para continuar.";
 const MENSAJE_SESION_VENCIDA = "Tu sesión expiró. Inicia sesión de nuevo.";
 const MENSAJE_SIN_SEGUNDO_PASO = "Falta la verificación en dos pasos.";
+const MENSAJE_CONEXION_INVALIDA = "La conexión ya no es válida.";
 const MENSAJE_SIN_LLAVES = "No se pudo verificar tu sesión. Intenta de nuevo en un momento.";
 const MENSAJE_SIN_SERVIDOR = "El servidor no respondió. Intenta de nuevo en un momento.";
 
@@ -66,12 +70,18 @@ export async function atender(
     return deApi(error(503, MENSAJE_SIN_SERVIDOR));
   }
 
+  const tokenMcp = peticion.headers.get("X-Gastos-Mcp");
   const inicioSesion = performance.now();
-  const sesion = await verificarSesion(
-    peticion.headers.get("Authorization"),
-    dependencias.llaves,
-    `${url}/auth/v1`,
-  );
+  let sesion: ResultadoSesion | { tipo: "mcp" };
+  if (tokenMcp !== null) {
+    // Con los dos encabezados no se elige uno: ninguno prueba por sí solo quién llama.
+    if (peticion.headers.has("Authorization")) return deApi(error(401, MENSAJE_CONEXION_INVALIDA));
+    const interno = await verificarTokenMcp(tokenMcp, entorno.FINANZAS_LLAVE_PUBLICA_MCP ?? "");
+    if (interno.tipo === "invalida") return deApi(error(401, MENSAJE_CONEXION_INVALIDA));
+    sesion = { tipo: "mcp" };
+  } else {
+    sesion = await verificarSesion(peticion.headers.get("Authorization"), dependencias.llaves, `${url}/auth/v1`);
+  }
   switch (sesion.tipo) {
     case "sin_token":
       return deApi(error(401, MENSAJE_SIN_SESION, { "WWW-Authenticate": "Bearer" }));

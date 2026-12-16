@@ -1,3 +1,4 @@
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -7,7 +8,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "cloudflare:workers": fileURLToPath(new URL("./pruebas/cloudflare-workers.ts", import.meta.url)),
+      "cloudflare:workers": resolve(dirname(fileURLToPath(import.meta.url)), "pruebas/cloudflare-workers.ts"),
     },
   },
   test: {

@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { entornoDePrueba } from "../pruebas/entorno";
+import { ErrorDeHerramienta } from "./errores";
+import { resolver } from "./nombres";
+import type { Env, PropsMcp } from "./tipos";
+
+const props: PropsMcp = { usuario_id: "11111111-2222-4333-8444-555555555555", permisos: ["gastos:leer"], cliente: "Claude" };
+const llave = "{}";
+
+async function conListas(listas: Record<string, unknown>) {
+  const { env } = entornoDePrueba();
+  const pedidas: string[] = [];
+  (env as Env).APP = {
+    fetch: async (url: string) => {
+      const ruta = new URL(url).pathname;
+      pedidas.push(ruta);
+      return new Response(JSON.stringify(listas[ruta] ?? []), { status: 200 });
+    },
+  } as unknown as Fetcher;
+  return { env, pedidas };
+}
+// firmarTokenInterno se sustituye: aquí solo importa la resolución de nombres.
+import { vi } from "vitest";
+vi.mock("./tokenInterno", () => ({ firmarTokenInterno: async () => "token" }));
+
+describe("resolver", () => {
+  it("un número se devuelve tal cual, sin llamar a la app", async () => {
+    const { env, pedidas } = await conListas({});
+    expect(await resolver(env, props, "g", "h", "tarjeta", 7)).toBe(7);
+    expect(pedidas).toEqual([]);
+  });
+
+  it("encuentra «banco ficticio» sin importar mayúsculas", async () => {
+    const { env } = await conListas({ "/api/tarjetas": [{ id: 4, alias: "Banco Ficticio" }, { id: 5, alias: "Otra" }] });
+    expect(await resolver(env, props, "g", "h", "tarjeta", "banco ficticio")).toBe(4);
+  });
+
+  it("ignora acentos en ambos lados", async () => {
+    const { env } = await conListas({ "/api/etiquetas": [{ id: 1, nombre: "Despensa" }, { id: 2, nombre: "Educación" }] });
+    expect(await resolver(env, props, "g", "h", "etiqueta", "despensa")).toBe(1);
+    expect(await resolver(env, props, "g", "h", "etiqueta", "EDUCACION")).toBe(2);
+    expect(await resolver(env, props, "g", "h", "etiqueta", "educación")).toBe(2);
+  });
+
+  it("una coincidencia exacta gana a las parciales", async () => {
+    const { env } = await conListas({
+      "/api/etiquetas": [{ id: 1, nombre: "Casa" }, { id: 2, nombre: "Casa de campo" }],
+    });
+    expect(await resolver(env, props, "g", "h", "etiqueta", "casa")).toBe(1);
+  });
+
+  it("una sola parcial gana", async () => {
+    const { env } = await conListas({ "/api/metas": [{ id: 9, nombre: "Viaje a la playa" }, { id: 8, nombre: "Auto" }] });
+    expect(await resolver(env, props, "g", "h", "meta", "playa")).toBe(9);
+  });
+
+  it("dos parciales: error que lista ambas", async () => {
+    const { env } = await conListas({
+      "/api/etiquetas": [{ id: 1, nombre: "Casa de campo" }, { id: 2, nombre: "Casa de playa" }, { id: 3, nombre: "Auto" }],
+    });
+    const e = await resolver(env, props, "g", "h", "etiqueta", "casa").catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorDeHerramienta);
+    expect(e.message).toContain("Casa de campo");
+    expect(e.message).toContain("Casa de playa");
+    expect(e.message).not.toContain("Auto");
+  });
+
+  it("ninguna: error con la lista disponible", async () => {
+    const { env } = await conListas({ "/api/cuentas": [{ id: 1, nombre: "Nómina" }, { id: 2, nombre: "Ahorro" }] });
+    const e = await resolver(env, props, "g", "h", "cuenta", "inexistente").catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorDeHerramienta);
+    expect(e.message).toContain("Nómina");
+    expect(e.message).toContain("Ahorro");
+  });
+
+  it("lista vacía: lo dice", async () => {
+    const { env } = await conListas({});
+    await expect(resolver(env, props, "g", "h", "meta", "x")).rejects.toThrow(/no tienes/i);
+  });
+
+  it.each([
+    ["tarjeta", "/api/tarjetas", "alias"],
+    ["cuenta", "/api/cuentas", "nombre"],
+    ["credito", "/api/creditos", "descripcion"],
+    ["meta", "/api/metas", "nombre"],
+    ["etiqueta", "/api/etiquetas", "nombre"],
+    ["plantilla_gasto", "/api/gastos-recurrentes", "descripcion"],
+    ["plantilla_ingreso", "/api/ingresos-recurrentes", "descripcion"],
+    ["compra_msi", "/api/msi", "descripcion"],
+  ] as const)("%s sale de %s por el campo %s", async (tipo, ruta, campo) => {
+    const { env, pedidas } = await conListas({ [ruta]: [{ id: 42, [campo]: "Supermercado Ejemplo" }] });
+    expect(await resolver(env, props, "g", "h", tipo, "supermercado ejemplo")).toBe(42);
+    expect(pedidas).toEqual([ruta]);
+  });
+});
+void llave;

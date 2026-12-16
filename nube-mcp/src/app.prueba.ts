@@ -100,9 +100,24 @@ describe("pedirApp", () => {
     expect(llamadas.length).toBe(2);
   });
 
-  it("reintenta tras una caída de red", async () => {
+  it("un GET que lanza y luego responde 200 se reintenta", async () => {
     responder(new Error("red"), json([]));
     expect((await pedir("GET", "/api/tarjetas")).estado).toBe(200);
+    expect(llamadas.length).toBe(2);
+  });
+
+  it.each(["POST", "PUT", "DELETE"])("un %s que lanza no se reintenta", async (metodo) => {
+    responder(new Error("red"), json({ id: 1 }, 201));
+    const e = await pedir(metodo, "/api/gastos", { x: 1 }).catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorDeHerramienta);
+    expect(e.message).toBe("No se pudo confirmar si se guardó. Revisa antes de repetirlo.");
+    expect(llamadas.length).toBe(1);
+  });
+
+  it("un 503 con respuesta sí se reintenta en un POST", async () => {
+    responder(new Response("", { status: 503 }), json({ id: 1 }, 201));
+    expect((await pedir("POST", "/api/gastos", {})).estado).toBe(201);
+    expect(llamadas.length).toBe(2);
   });
 
   it("solo 503 durante 20 s: la app está despertando", async () => {

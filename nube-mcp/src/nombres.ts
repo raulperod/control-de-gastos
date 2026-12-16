@@ -48,7 +48,7 @@ const ORIGENES: Record<TipoDeNombre, Origen> = {
 export function normalizar(texto: string): string {
   return texto
     .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/\s+/g, " ")
     .trim();
@@ -79,6 +79,7 @@ export async function resolver(
   const { datos } = await pedirApp(env, props, grant, herramienta, "GET", origen.ruta);
   const opciones: Opcion[] = (Array.isArray(datos) ? datos : [])
     .filter((e): e is Record<string, unknown> => !!e && typeof e === "object")
+    .filter((e) => e.activa !== false)
     .filter((e) => typeof e.id === "number" && typeof e[origen.campo] === "string")
     .map((e) => ({ id: e.id as number, nombre: e[origen.campo] as string }));
 

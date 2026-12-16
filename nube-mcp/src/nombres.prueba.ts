@@ -1,11 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { entornoDePrueba } from "../pruebas/entorno";
 import { ErrorDeHerramienta } from "./errores";
 import { resolver } from "./nombres";
 import type { Env, PropsMcp } from "./tipos";
 
 const props: PropsMcp = { usuario_id: "11111111-2222-4333-8444-555555555555", permisos: ["gastos:leer"], cliente: "Claude" };
-const llave = "{}";
 
 async function conListas(listas: Record<string, unknown>) {
   const { env } = entornoDePrueba();
@@ -20,7 +19,6 @@ async function conListas(listas: Record<string, unknown>) {
   return { env, pedidas };
 }
 // firmarTokenInterno se sustituye: aquí solo importa la resolución de nombres.
-import { vi } from "vitest";
 vi.mock("./tokenInterno", () => ({ firmarTokenInterno: async () => "token" }));
 
 describe("resolver", () => {
@@ -73,6 +71,18 @@ describe("resolver", () => {
     expect(e.message).toContain("Ahorro");
   });
 
+  it("ignora las inactivas homónimas", async () => {
+    const { env } = await conListas({
+      "/api/etiquetas": [{ id: 1, nombre: "Despensa", activa: false }, { id: 2, nombre: "Despensa", activa: true }],
+    });
+    expect(await resolver(env, props, "g", "h", "etiqueta", "despensa")).toBe(2);
+  });
+
+  it("si solo hay inactivas, no encuentra", async () => {
+    const { env } = await conListas({ "/api/etiquetas": [{ id: 1, nombre: "Vieja", activa: false }] });
+    await expect(resolver(env, props, "g", "h", "etiqueta", "vieja")).rejects.toThrow(ErrorDeHerramienta);
+  });
+
   it("lista vacía: lo dice", async () => {
     const { env } = await conListas({});
     await expect(resolver(env, props, "g", "h", "meta", "x")).rejects.toThrow(/no tienes/i);
@@ -93,4 +103,3 @@ describe("resolver", () => {
     expect(pedidas).toEqual([ruta]);
   });
 });
-void llave;

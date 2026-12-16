@@ -48,6 +48,16 @@ describe("firmarTokenInterno", () => {
     expect(decodeProtectedHeader(token).typ).toBe("gastos-mcp+jwt");
   });
 
+  it("una llave inválida da un error genérico que no cita la entrada", async () => {
+    const basura = "{secreto-que-no-debe-salir";
+    const e = await firmarTokenInterno(props, "g", "h", basura).catch((x) => x);
+    expect(e).toBeInstanceOf(Error);
+    expect(e.message).toBe("La llave interna no es válida.");
+    expect(e.message).not.toContain("secreto");
+    const e2 = await firmarTokenInterno(props, "g", "h", JSON.stringify({ kty: "OKP", d: "secreto-d" })).catch((x) => x);
+    expect(e2.message).toBe("La llave interna no es válida.");
+  });
+
   it("falla con claridad si falta la llave", async () => {
     await expect(firmarTokenInterno(props, "g", "h", "")).rejects.toThrow();
   });

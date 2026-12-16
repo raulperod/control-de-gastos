@@ -21,7 +21,13 @@ export async function firmarTokenInterno(
   ahora: number = Math.floor(Date.now() / 1000),
 ): Promise<string> {
   if (!llavePrivada) throw new Error("Falta LLAVE_PRIVADA_INTERNA");
-  const llave = await importJWK(JSON.parse(llavePrivada), "EdDSA");
+  let llave: Awaited<ReturnType<typeof importJWK>>;
+  try {
+    llave = await importJWK(JSON.parse(llavePrivada), "EdDSA");
+  } catch {
+    // Sin `cause`: el SyntaxError de V8 cita un fragmento de la llave.
+    throw new Error("La llave interna no es válida.");
+  }
   return new SignJWT({
     permisos: props.permisos,
     grant,

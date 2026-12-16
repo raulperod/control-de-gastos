@@ -12,6 +12,7 @@ export interface RespuestaApp {
 /** Esperas entre reintentos (ms) ante un contenedor dormido: suman 20 s. */
 const ESPERAS_MS = [1000, 2000, 4000, 8000, 5000];
 const MENSAJE_DESPERTANDO = "La app está despertando; intenta de nuevo";
+const MENSAJE_SIN_CONFIRMAR = "No se pudo confirmar si se guardó. Revisa antes de repetirlo.";
 const MENSAJE_GENERICO = "No se pudo completar; no se cambió nada";
 const MENSAJE_PERMISO = "Esta conexión no tiene permiso para esta acción";
 const MENSAJE_DATOS = "Los datos enviados no son válidos; revisa los campos e intenta de nuevo";
@@ -63,6 +64,8 @@ export async function pedirApp(
         body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
       });
     } catch {
+      // Una excepción puede llegar después de que el backend aplicó el cambio: solo un GET se repite.
+      if (metodo.toUpperCase() !== "GET") throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
       respuesta = null;
     }
 

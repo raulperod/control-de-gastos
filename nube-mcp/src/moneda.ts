@@ -21,13 +21,13 @@ export function aCentavos(texto: string): number {
   return Number(centavos);
 }
 
-const FORMATO_PESOS = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+const FORMATO_ENTEROS = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
 
-/** Centavos enteros → «$1,234.56». El decimal se arma como texto para no dividir flotantes. */
+/** Centavos enteros → «$1,234.56». Los miles salen de Intl es-MX; los centavos, de aritmética entera. */
 export function aPesos(centavos: number): string {
+  if (!Number.isSafeInteger(centavos)) throw new Error("El monto no es un entero de centavos válido");
   const signo = centavos < 0 ? "-" : "";
   const absoluto = Math.abs(centavos);
-  const enteros = Math.floor(absoluto / 100);
   const resto = String(absoluto % 100).padStart(2, "0");
-  return FORMATO_PESOS.format(`${signo}${enteros}.${resto}` as unknown as number);
+  return `${signo}$${FORMATO_ENTEROS.format(BigInt(Math.floor(absoluto / 100)))}.${resto}`;
 }

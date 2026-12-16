@@ -34,4 +34,8 @@ describe("aPesos", () => {
     expect(aPesos(5)).toBe("$0.05");
     expect(aPesos(100000000)).toBe("$1,000,000.00");
   });
+
+  it.each([1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 2, Number.POSITIVE_INFINITY])("rechaza %s", (valor) => {
+    expect(() => aPesos(valor)).toThrow();
+  });
 });

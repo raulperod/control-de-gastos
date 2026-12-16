@@ -16,7 +16,7 @@
   // Clientes, grants, tokens, solicitudes de autorización y último uso. Antes del primer
   // despliegue el dueño lo crea (`npx wrangler kv namespace create OAUTH_KV -c wrangler.produccion.jsonc`)
   // y pega aquí su id. `wrangler dev` usa uno local con cualquier id.
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "PENDIENTE-id-del-KV-OAUTH_KV" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "1d7d0ed181f441218f42f17c75b397c3" }],
   // El Worker de la app, al que llaman las herramientas con el token interno.
   "services": [{ "binding": "APP", "service": "control-gastos" }],
   // Límites por minuto (aproximados, por ubicación; el periodo solo puede ser 10 o 60 s).

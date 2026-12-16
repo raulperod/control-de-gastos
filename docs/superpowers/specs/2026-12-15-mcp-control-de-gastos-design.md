@@ -307,7 +307,7 @@ y la restauración de la app.
   Panel»), error, y el resultado si la app no se abre.
 - **Ajustes → Apps conectadas**: cada app con permisos, fecha y último uso, y **Revocar** (con
   confirmación que nombra la app). Estado vacío: cómo conectar una. Debajo, **Actividad**
-  (últimas 50 escrituras) y **Conectar una IA**: la dirección con botón **Copiar dirección** y los
+  (últimas 50 escrituras) y **Conectar una app**: la dirección con botón **Copiar dirección** y los
   pasos plegados para Claude y para otros clientes.
 - Claro y oscuro, tokens de `@theme`, sin depender solo del color, como el resto de la app.
 

@@ -990,7 +990,7 @@ el teléfono o la app:
 3. **Entra de nuevo.** La aplicación pide dar de alta una app autenticadora, como la primera
    vez. Sus datos no se tocan.
 
-## MCP: conectar una IA (`gastos-mcp`)
+## MCP: conectar una app (`gastos-mcp`)
 
 El servidor MCP es un Worker aparte, `gastos-mcp`, en `https://mcp-gastos.raulperod.com/mcp`
 (guía de uso en [mcp.md](mcp.md); diseño en

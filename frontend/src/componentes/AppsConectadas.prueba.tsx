@@ -34,6 +34,7 @@ const CLAUDE: Conexion = {
   ultimo_uso: "2026-12-15T05:30:00+00:00",
 };
 const FILA: ActividadMcp = {
+  id: 1,
   creada_en: "2026-12-15T18:05:00+00:00",
   cliente: "Claude Ejemplo",
   herramienta: "registrar_gasto",
@@ -50,7 +51,7 @@ function abrir() {
       <AppsConectadas />
     </QueryClientProvider>,
   );
-  return { invalidar };
+  return { invalidar, cliente };
 }
 
 afterEach(() => {
@@ -196,8 +197,8 @@ describe("Apps conectadas", () => {
     lista.mockResolvedValue([]);
     actividad.mockResolvedValue([
       FILA,
-      { ...FILA, herramienta: "abonar_a_credito", tipo: "credito", metodo: "POST", registro_id: 7 },
-      { ...FILA, herramienta: "eliminar", tipo: "meta", metodo: "DELETE", registro_id: null },
+      { ...FILA, id: 2, herramienta: "abonar_a_credito", tipo: "credito", metodo: "POST", registro_id: 7 },
+      { ...FILA, id: 3, herramienta: "eliminar", tipo: "meta", metodo: "DELETE", registro_id: null },
     ]);
     abrir();
 
@@ -224,6 +225,28 @@ describe("Apps conectadas", () => {
 
     const region = await screen.findByRole("region", { name: "Actividad de las apps conectadas" });
     expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("una fila de actividad conserva su nodo cuando llega otra más reciente arriba (clave por id)", async () => {
+    lista.mockResolvedValue([]);
+    actividad.mockResolvedValue([FILA]);
+    const { cliente } = abrir();
+    const tabla = await screen.findByRole("table", { name: "Actividad de las apps conectadas" });
+    const antes = within(tabla).getByRole("row", { name: /Registró un gasto/ });
+
+    const nueva: ActividadMcp = {
+      ...FILA,
+      id: 2,
+      creada_en: "2026-12-15T18:06:00+00:00",
+      herramienta: "eliminar",
+      tipo: "meta",
+      metodo: "DELETE",
+      registro_id: null,
+    };
+    actividad.mockResolvedValue([nueva, FILA]);
+    await cliente.refetchQueries();
+    await waitFor(() => expect(within(tabla).getAllByRole("row", { name: /Claude Ejemplo/ })).toHaveLength(2));
+    expect(within(tabla).getByRole("row", { name: /Registró un gasto/ })).toBe(antes);
   });
 
   it("si falla la consulta de la lista ofrece reintentar", async () => {

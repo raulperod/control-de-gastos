@@ -148,7 +148,9 @@ def test_actividad_solo_las_mias(cliente_mcp, cliente, cliente_b):
     de_a = cliente.get("/api/conexiones/actividad")
     assert de_a.status_code == 200
     (fila,) = de_a.json()
-    assert set(fila) == {"creada_en", "cliente", "herramienta", "metodo", "tipo", "registro_id"}
+    # `id` es la clave estable de la fila en la interfaz; `grant_id` no sale.
+    assert set(fila) == {"id", "creada_en", "cliente", "herramienta", "metodo", "tipo", "registro_id"}
+    assert isinstance(fila["id"], int)
     assert fila["tipo"] == "gasto"
     assert len(cliente_b.get("/api/conexiones/actividad").json()) == 1
 

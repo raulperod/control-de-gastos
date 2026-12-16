@@ -922,6 +922,8 @@ export interface Conexion {
 
 /** Una escritura o un borrado que hizo una app conectada; no guarda montos ni textos. */
 export interface ActividadMcp {
+  /** Clave estable de la fila. */
+  id: number;
   creada_en: string;
   cliente: string;
   herramienta: string;

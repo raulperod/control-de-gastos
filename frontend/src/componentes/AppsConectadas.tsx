@@ -173,8 +173,8 @@ function TablaActividad({
               titulo={TITULO_ACTIVIDAD}
               columnas={[{ titulo: "Fecha" }, { titulo: "App" }, { titulo: "Qué hizo" }]}
             >
-              {filas.map((fila, indice) => (
-                <tr key={`${fila.creada_en}-${indice}`} className="border-b border-borde-suave last:border-0">
+              {filas.map((fila) => (
+                <tr key={fila.id} className="border-b border-borde-suave last:border-0">
                   <td className="cifra py-2 pr-3 align-top">{formatearMarcaMexico(fila.creada_en)}</td>
                   <td className="break-words py-2 pr-3 align-top">{fila.cliente}</td>
                   <td className="py-2 align-top">

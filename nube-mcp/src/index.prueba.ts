@@ -13,6 +13,7 @@ import {
   entornoDePrueba,
 } from "../pruebas/entorno";
 import worker, { opcionesDelProveedor } from "./index";
+import { HOST_INTERNO } from "./interno";
 import type { Env, PropsMcp } from "./tipos";
 
 // Avisos esperados del proveedor que se callan, antes de importar el Worker: al cargarse, que CIMD
@@ -103,12 +104,16 @@ async function autorizar(
   return { respuesta, verificador, solicitud };
 }
 
-function interno(ruta: string, opciones: { metodo?: string; cuerpo?: unknown; secreto?: string | null } = {}): Request {
+/** Petición a una ruta interna; por omisión al host del Service Binding, como la arma `control-gastos`. */
+function interno(
+  ruta: string,
+  opciones: { metodo?: string; cuerpo?: unknown; secreto?: string | null; origen?: string } = {},
+): Request {
   const headers = new Headers();
   const secreto = opciones.secreto === undefined ? SECRETO_PRUEBA : opciones.secreto;
   if (secreto !== null) headers.set("X-Gastos-Interno", secreto);
   if (opciones.cuerpo !== undefined) headers.set("Content-Type", "application/json");
-  return new Request(`${URL_MCP_PRUEBA}${ruta}`, {
+  return new Request(`${opciones.origen ?? `https://${HOST_INTERNO}`}${ruta}`, {
     method: opciones.metodo ?? (opciones.cuerpo === undefined ? "GET" : "POST"),
     headers,
     body: opciones.cuerpo === undefined ? undefined : JSON.stringify(opciones.cuerpo),
@@ -264,23 +269,39 @@ describe("/interno/*", () => {
     }
   });
 
-  it("con CF-Connecting-IP (llegó por internet, no por el Service Binding) → 404 aun con el secreto", async () => {
+  it.each([URL_MCP_PRUEBA, "http://127.0.0.1:8788"])(
+    "por el host público %s → 404 aunque traiga el secreto",
+    async (origen) => {
+      const { env } = entornoDePrueba();
+      const cliente = await registrar(env);
+      const { solicitud } = await autorizar(env, cliente);
+      for (const [ruta, cuerpo] of [
+        [`/interno/solicitud?id=${solicitud}`, undefined],
+        [`/interno/conexiones?usuario_id=${USUARIO}`, undefined],
+        ["/interno/decidir", { solicitud, usuario_id: USUARIO, permisos: [], aceptar: false }],
+        ["/interno/revocar", { grant_id: "g", usuario_id: USUARIO }],
+      ] as const) {
+        const r = await pedir(env, interno(ruta, { cuerpo, origen }));
+        expect(r.status, ruta).toBe(404);
+      }
+      // La solicitud sigue viva: la decisión que llegó por el host público no la consumió.
+      expect((await pedir(env, interno(`/interno/solicitud?id=${solicitud}`))).status).toBe(200);
+    },
+  );
+
+  it("por el host interno con el secreto funciona, aunque traiga CF-Connecting-IP", async () => {
     const { env } = entornoDePrueba();
-    const cliente = await registrar(env);
-    const { solicitud } = await autorizar(env, cliente);
-    const peticiones = [
-      interno(`/interno/solicitud?id=${solicitud}`),
-      interno(`/interno/conexiones?usuario_id=${USUARIO}`),
-      interno("/interno/decidir", { cuerpo: { solicitud, usuario_id: USUARIO, permisos: [], aceptar: false } }),
-      interno("/interno/revocar", { cuerpo: { grant_id: "g", usuario_id: USUARIO } }),
-    ];
-    for (const peticion of peticiones) {
-      peticion.headers.set("CF-Connecting-IP", "203.0.113.7");
-      const r = await pedir(env, peticion);
-      expect(r.status, peticion.url).toBe(404);
-    }
-    // La solicitud sigue viva: la decisión que llegó por internet no la consumió.
-    expect((await pedir(env, interno(`/interno/solicitud?id=${solicitud}`))).status).toBe(200);
+    const peticion = interno(`/interno/conexiones?usuario_id=${USUARIO}`);
+    peticion.headers.set("CF-Connecting-IP", "203.0.113.7");
+    const r = await pedir(env, peticion);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual([]);
+  });
+
+  it("por el host interno sin secreto → 404", async () => {
+    const { env } = entornoDePrueba();
+    const r = await pedir(env, interno(`/interno/conexiones?usuario_id=${USUARIO}`, { secreto: null }));
+    expect(r.status).toBe(404);
   });
 
   it("sin MCP_INTERNO configurado → 404 aun con el encabezado", async () => {

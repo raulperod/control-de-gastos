@@ -21,8 +21,9 @@ const MENSAJE_TOTP = "Vuelve a escribir tu código.";
 const MENSAJE_IDENTIFICADOR = "El identificador no es válido.";
 const MENSAJE_PERMISOS = "Los permisos pedidos no son válidos.";
 
-// El host no se usa: el Service Binding entrega la petición al otro Worker sin resolverlo.
-const ORIGEN_INTERNO = "https://gastos-mcp.interno";
+// El Service Binding entrega la petición sin resolver el host, pero gastos-mcp solo atiende
+// /interno/* con este host (`HOST_INTERNO` de nube-mcp/src/interno.ts; deben coincidir).
+export const ORIGEN_INTERNO = "https://gastos-mcp.interno";
 
 const error = (estado: number, detalle: string) =>
   new Response(JSON.stringify({ detail: detalle }), {

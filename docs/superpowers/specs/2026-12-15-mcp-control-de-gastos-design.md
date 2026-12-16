@@ -98,8 +98,9 @@ Flujo:
 5. Si la misma app (mismo `client_id`) ya tenía un grant de ese usuario, se revoca y queda el nuevo.
 
 Rutas internas de `gastos-mcp` (solo por Service Binding, con el encabezado `X-Gastos-Interno` y
-el secreto `MCP_INTERNO`, comparado en tiempo constante; sin él, 404. Una petición con
-`CF-Connecting-IP` llegó de internet y no por el binding: también 404, aunque traiga el secreto):
+el secreto `MCP_INTERNO`, comparado en tiempo constante; sin él, 404. Solo existen con el host
+`gastos-mcp.interno`, el que usa `control-gastos` y que no está en DNS: por el host público,
+también 404 aunque traigan el secreto):
 
 | Ruta | Uso |
 |---|---|

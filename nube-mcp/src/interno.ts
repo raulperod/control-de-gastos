@@ -12,6 +12,13 @@ import {
 } from "./autorizacion";
 import type { Env, PropsMcp } from "./tipos";
 
+/**
+ * Host con que `control-gastos` llama por el Service Binding (`ORIGEN_INTERNO` de
+ * `nube/src/conexiones.ts`; deben coincidir). No existe en DNS: una petición de internet llega con el
+ * host público (`URL_MCP`) y nunca con este.
+ */
+export const HOST_INTERNO = "gastos-mcp.interno";
+
 /** Encabezado con el secreto compartido, el mismo que envía `control-gastos`. */
 export const ENCABEZADO_INTERNO = "X-Gastos-Interno";
 /** El último uso de un grant se escribe como mucho una vez por hora (regla 8 de costos). */
@@ -59,12 +66,12 @@ export async function anotarUso(env: Env, usuario: string, grant: string): Promi
 }
 
 /**
- * Atiende `/interno/*` tras comprobar el secreto. Cloudflare pone `CF-Connecting-IP` en toda
- * petición que llega de internet y no en las del Service Binding (`control-gastos` arma la suya con
- * encabezados nuevos): con ese encabezado, la ruta no existe aunque traiga el secreto.
+ * Atiende `/interno/*` solo por el host del Service Binding y tras comprobar el secreto. Por el
+ * host público la ruta no existe aunque traiga el secreto. No se usa `CF-Connecting-IP`: no está
+ * garantizado que una petición por binding llegue sin él.
  */
 export async function atenderInterno(request: Request, env: Env): Promise<Response> {
-  if (request.headers.has("CF-Connecting-IP")) return noEncontrado();
+  if (new URL(request.url).hostname !== HOST_INTERNO) return noEncontrado();
   if (!(await secretoValido(request.headers.get(ENCABEZADO_INTERNO), env.MCP_INTERNO))) return noEncontrado();
   const url = new URL(request.url);
   const rutas: Record<string, [string, () => Promise<Response>]> = {

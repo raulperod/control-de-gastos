@@ -159,6 +159,8 @@ describe("petición al binding", () => {
     expect(llamadas).toHaveLength(1);
     const nombres = [...llamadas[0].headers.keys()].sort();
     expect(nombres).toEqual(["content-type", "x-gastos-interno"]);
+    // gastos-mcp solo atiende /interno/* por este host (HOST_INTERNO en nube-mcp/src/interno.ts).
+    expect(new URL(llamadas[0].url).hostname).toBe("gastos-mcp.interno");
     expect(llamadas[0].headers.get("X-Gastos-Interno")).toBe(SECRETO);
   });
 

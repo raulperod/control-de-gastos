@@ -163,6 +163,39 @@ describe("pedirApp", () => {
     expect(esperas.reduce((a, b) => a + b, 0)).toBe(20_000);
   });
 
+  it("el tope de 20 s cuenta también lo que tardan las llamadas, con el reloj inyectado", async () => {
+    let ahora = 0;
+    const lenta = () => {
+      ahora += 12_000;
+      return new Response("", { status: 503 });
+    };
+    (env.APP as unknown as { fetch: unknown }).fetch = async () => {
+      llamadas.push({ url: "", metodo: "GET", encabezados: new Headers(), cuerpo: null });
+      return lenta();
+    };
+    const { resultado } = await correr(pedirApp(env, props, "g1", "h", "GET", "/api/x", undefined, () => ahora));
+    expect(resultado.status).toBe("rejected");
+    expect((resultado as PromiseRejectedResult).reason.message).toBe("La app está despertando; intenta de nuevo");
+    // 12 s + espera de 1 s + 12 s ya pasan de 20 s: no hay tercera llamada.
+    expect(llamadas.length).toBe(2);
+  });
+
+  it("una espera no rebasa lo que queda de los 20 s", async () => {
+    let ahora = 0;
+    const duraciones = [17_000, 1_500, 5_000];
+    (env.APP as unknown as { fetch: unknown }).fetch = async () => {
+      ahora += duraciones[llamadas.length]!;
+      llamadas.push({ url: "", metodo: "GET", encabezados: new Headers(), cuerpo: null });
+      return new Response("", { status: 503 });
+    };
+    const espias = vi.spyOn(globalThis, "setTimeout");
+    await correr(pedirApp(env, props, "g1", "h", "GET", "/api/x", undefined, () => ahora));
+    // El reloj falso no avanza con las esperas: tras 18.5 s de llamadas quedan 1.5 s, no los 2 s de la lista.
+    const esperas = espias.mock.calls.map((c) => Number(c[1])).filter((ms) => ms >= 500);
+    expect(esperas).toEqual([1000, 1500]);
+    expect(llamadas.length).toBe(3);
+  });
+
   it("401 es ErrorDeConexion y no reintenta", async () => {
     responder(json({ detail: "Sesión inválida" }, 401));
     await expect(pedir("GET", "/api/tarjetas")).rejects.toThrow(ErrorDeConexion);
@@ -189,6 +222,13 @@ describe("pedirApp", () => {
     await expect(pedir("DELETE", "/api/gastos/1")).rejects.toThrow("Esta conexión no tiene permiso para borrar");
     responder(new Response("x", { status: 403 }));
     await expect(pedir("DELETE", "/api/gastos/1")).rejects.toThrow(/Esta conexión no tiene permiso/);
+  });
+
+  it("un 403 con detail en lista da el texto de permiso, no «datos inválidos»", async () => {
+    responder(json({ detail: [{ loc: ["body"], msg: "x", type: "x" }] }, 403));
+    const e = await pedir("DELETE", "/api/gastos/1").catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorDeHerramienta);
+    expect(e.message).toBe("Esta conexión no tiene permiso para esta acción");
   });
 
   it("un 500 no filtra detalles", async () => {

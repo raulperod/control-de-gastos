@@ -11,6 +11,8 @@ export interface RespuestaApp {
 
 /** Esperas entre reintentos (ms) ante un contenedor dormido: suman 20 s. */
 const ESPERAS_MS = [1000, 2000, 4000, 8000, 5000];
+/** Tope del tiempo total de una petición, esperas y llamadas juntas. */
+const TOPE_MS = 20_000;
 /** Lo pone `control-gastos` en un 503 cuya petición seguro no llegó al backend (ver `nube/src/worker.ts`). */
 export const ENCABEZADO_SIN_ENTREGA = "X-Gastos-Sin-Entrega";
 const MENSAJE_DESPERTANDO = "La app está despertando; intenta de nuevo";
@@ -21,12 +23,15 @@ const MENSAJE_DATOS = "Los datos enviados no son válidos; revisa los campos e i
 
 const dormir = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
 
-/** FastAPI manda `{detail: string}`, o `{detail: [...]}` en 422; lo segundo no se muestra. */
-function detalle(datos: unknown, porOmision: string): string {
+/**
+ * FastAPI manda `{detail: string}`, o `{detail: [...]}` en 422; lo segundo no se muestra: da
+ * `siEsLista`.
+ */
+function detalle(datos: unknown, porOmision: string, siEsLista = MENSAJE_DATOS): string {
   if (datos && typeof datos === "object" && "detail" in datos) {
     const d = (datos as { detail: unknown }).detail;
     if (typeof d === "string" && d.trim()) return d;
-    if (Array.isArray(d)) return MENSAJE_DATOS;
+    if (Array.isArray(d)) return siEsLista;
   }
   return porOmision;
 }
@@ -49,7 +54,10 @@ export async function pedirApp(
   metodo: string,
   ruta: string,
   cuerpo?: unknown,
+  /** Milisegundos actuales; las pruebas lo sustituyen. */
+  ahora: () => number = Date.now,
 ): Promise<RespuestaApp> {
+  const inicio = ahora();
   const url = `${env.URL_APP.trim().replace(/\/+$/, "")}${ruta}`;
   const esLectura = metodo.toUpperCase() === "GET";
 
@@ -83,15 +91,16 @@ export async function pedirApp(
       const estado = respuesta.status;
       if (estado >= 200 && estado < 300) return { estado, datos };
       if (estado === 401) throw new ErrorDeConexion();
-      if (estado === 403) throw new ErrorDeHerramienta(detalle(datos, MENSAJE_PERMISO));
+      if (estado === 403) throw new ErrorDeHerramienta(detalle(datos, MENSAJE_PERMISO, MENSAJE_PERMISO));
       if ([400, 404, 409, 422].includes(estado)) throw new ErrorDeHerramienta(detalle(datos, MENSAJE_GENERICO));
       // Un 5xx en una escritura no prueba que no se guardó.
       if (estado >= 500 && !esLectura) throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
       throw new ErrorDeHerramienta(MENSAJE_GENERICO);
     }
 
+    const restante = TOPE_MS - (ahora() - inicio);
     const espera = ESPERAS_MS[intento];
-    if (espera === undefined) throw new ErrorDeHerramienta(MENSAJE_DESPERTANDO);
-    await dormir(espera);
+    if (espera === undefined || restante <= 0) throw new ErrorDeHerramienta(MENSAJE_DESPERTANDO);
+    await dormir(Math.min(espera, restante));
   }
 }

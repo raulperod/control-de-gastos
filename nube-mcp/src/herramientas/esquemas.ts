@@ -29,6 +29,14 @@ export const monto = z.string().min(1).max(30).describe('Monto en pesos, por eje
 /** Id numérico o nombre (sin distinguir mayúsculas ni acentos). */
 export const idONombre = z.union([z.number().int().positive(), z.string().trim().min(1).max(100)]);
 
+/** Tasa anual en puntos base enteros, como la guarda la app (nunca un flotante). */
+export const tasaEnPuntosBase = (maximo: number) =>
+  z
+    .number()
+    .int({ error: "La tasa va en puntos base enteros: 12.5 % = 1250" })
+    .min(0)
+    .max(maximo);
+
 export const pagina = z.number().int().min(1).default(1).describe("Página, desde 1");
 export const porPagina = z.number().int().min(1).max(50).default(20).describe("Elementos por página (máximo 50)");
 

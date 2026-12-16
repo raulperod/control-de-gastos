@@ -21,6 +21,7 @@ import {
   monto,
   referenciaDelCuerpo,
   rechazarCampos,
+  tasaEnPuntosBase,
 } from "./esquemas";
 
 const diaDelMes = z.number().int().min(1).max(31);
@@ -122,7 +123,7 @@ const guardarCredito = definir({
     monto_original: monto.optional().describe("Monto prestado en pesos"),
     num_pagos: z.number().int().min(2).max(360).optional(),
     pago: monto.optional().describe("Pago de cada periodo en pesos"),
-    tasa_anual_bps: z.number().int().min(0).max(20000).optional().describe("Tasa anual en puntos base: 1250 = 12.50 %"),
+    tasa_anual_bps: tasaEnPuntosBase(20000).optional().describe("Tasa anual en puntos base: 1250 = 12.50 %"),
     periodicidad: z.enum(["quincenal", "mensual"]).optional(),
     fecha_primer_pago: fecha.optional(),
     dia_pago_1: diaDelMes.optional(),
@@ -196,7 +197,7 @@ const guardarCuenta = definir({
     fecha_saldo_inicial: fecha.nullable().optional().describe("Fecha del saldo inicial; null cuenta todo el historial"),
     principal: z.boolean().optional().describe("Solo débito"),
     activa: z.boolean().optional().describe("Solo al corregir"),
-    tasa_anual_bps: z.number().int().min(0).max(10000).optional().describe("Solo ahorro: 450 = 4.50 %"),
+    tasa_anual_bps: tasaEnPuntosBase(10000).optional().describe("Solo ahorro: 450 = 4.50 %"),
     periodicidad_abono: z.enum(["mensual", "diario"]).optional().describe("Solo ahorro"),
     dia_rendimiento: diaDelMes.optional().describe("Solo ahorro"),
   }),

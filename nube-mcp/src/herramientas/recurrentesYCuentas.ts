@@ -67,7 +67,10 @@ const confirmarRecurrente = definir({
     tipo: tipoRecurrente,
     monto: monto.optional().describe("Monto real en pesos; sin él, el sugerido"),
     cuenta: cuentaAnulable.describe("Cuenta; null, ninguna; sin ella, la de la plantilla"),
-    aunque_haya_parecido: z.boolean().optional(),
+    aunque_haya_parecido: z
+      .boolean()
+      .optional()
+      .describe("true confirma aunque la ocurrencia se parezca a un movimiento ya capturado; solo si la persona dice que es otro"),
   }),
   anotaciones: ANOTACIONES_ESCRITURA,
   async ejecutar(ctx, args) {

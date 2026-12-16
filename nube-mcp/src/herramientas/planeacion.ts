@@ -28,6 +28,7 @@ import {
   pagina,
   porPagina,
   requerido,
+  tasaEnPuntosBase,
 } from "./esquemas";
 
 /** `anio` y `mes` del texto `AAAA-MM`, o del mes en curso. */
@@ -305,7 +306,7 @@ const simular = definir({
     monto: monto.optional(),
     num_meses: z.number().int().min(2).max(60).optional().describe("Meses de la compra (2 a 60)"),
     num_pagos: z.number().int().min(2).max(360).optional().describe("Pagos del crédito (2 a 360)"),
-    tasa_anual_bps: z.number().int().min(0).max(20000).optional().describe("Tasa anual en puntos base: 1250 = 12.50 %"),
+    tasa_anual_bps: tasaEnPuntosBase(20000).optional().describe("Tasa anual en puntos base: 1250 = 12.50 %"),
     periodicidad: z.enum(["mensual", "quincenal"]).optional(),
     credito: idONombre.optional().describe("Crédito por id o descripción"),
     modo: z.enum(["reducir_plazo", "reducir_mensualidad"]).optional(),

@@ -84,6 +84,25 @@ describe("tools/list", () => {
       expect(h.description, h.name).toBeTruthy();
     }
   });
+
+  it("aunque_haya_parecido lleva descripción", async () => {
+    const confirmar = (await listar()).find((h) => h.name === "confirmar_recurrente")!;
+    expect(confirmar.inputSchema.properties.aunque_haya_parecido.description).toMatch(/movimiento ya capturado/);
+  });
+});
+
+describe("tasa_anual_bps no entera", () => {
+  it.each([
+    ["guardar_credito", { descripcion: "Crédito Ficticio", tasa_anual_bps: 12.5 }],
+    ["guardar_cuenta", { nombre: "Ahorro Ficticio", tipo: "ahorro", tasa_anual_bps: 4.5 }],
+    ["simular", { tipo: "credito", monto: "1000", num_pagos: 12, tasa_anual_bps: 12.5 }],
+  ])("%s explica los puntos base enteros, sin llamar a la app", async (nombre, args) => {
+    const { env, llamadas } = await entornoMcp({});
+    const r = await llamar(env, nombre, args);
+    expect(r.esError).toBe(true);
+    expect(r.texto).toContain("en puntos base enteros: 12.5 % = 1250");
+    expect(llamadas).toEqual([]);
+  });
 });
 
 describe("permisos", () => {

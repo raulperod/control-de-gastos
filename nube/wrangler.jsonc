@@ -24,8 +24,8 @@
     "bindings": [{ "name": "CONTENEDOR", "class_name": "ContenedorApi" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ContenedorApi"] }],
-  // Worker del servidor MCP. El secreto MCP_INTERNO (wrangler secret put) no va en este archivo.
-  "services": [{ "binding": "MCP", "service": "gastos-mcp" }],
+  // Sin Service Binding al MCP: gastos-mcp solo se publica en producción y el ensayo no debe
+  // llamarlo. Sin `MCP`, las rutas de conexiones responden 503.
   "limits": { "cpu_ms": 50 },
   "observability": { "enabled": false },
   "vars": {

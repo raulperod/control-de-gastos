@@ -9,6 +9,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // El gastos-mcp local (`wrangler dev` en nube-mcp, otro proceso); el registro de desarrollo de
+  // Wrangler resuelve el enlace. Sin él corriendo, las rutas de conexiones responden 503.
+  "services": [{ "binding": "MCP", "service": "gastos-mcp" }],
   "limits": { "cpu_ms": 50 },
   "observability": { "enabled": false }
 }

@@ -9,7 +9,7 @@
   "workers_dev": false,
   "preview_urls": false,
   // Desarrollo local: `npm run dev` en el puerto 8788. El Service Binding apunta al Worker de la
-  // app levantado con `wrangler dev` en `nube/` (control-gastos-ensayo).
+  // app levantado con `wrangler dev -c wrangler.sin-contenedor.jsonc` en `nube/` (puerto 8787).
   "dev": { "port": 8788 },
   // Regla 8 de CLAUDE.md: sin contenedor, CPU acotada y sin registros en Cloudflare.
   "limits": { "cpu_ms": 50 },
@@ -19,7 +19,7 @@
   // y pega aquí su id. `wrangler dev` usa uno local con cualquier id.
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
   // El Worker de la app, al que llaman las herramientas con el token interno.
-  "services": [{ "binding": "APP", "service": "control-gastos-ensayo" }],
+  "services": [{ "binding": "APP", "service": "control-gastos-ensayo-sin-contenedor" }],
   // Límites por minuto (aproximados, por ubicación; el periodo solo puede ser 10 o 60 s).
   // `namespace_id` es un entero propio de la cuenta, distinto en cada limitador y de los de Kairos (6001-6006).
   "ratelimits": [
@@ -37,7 +37,7 @@
   // Nunca van en este archivo.
   "vars": {
     // La app: ahí está la pantalla de consentimiento `/conectar`.
-    "URL_APP": "http://127.0.0.1:5173",
+    "URL_APP": "http://127.0.0.1:8787",
     // Dirección pública de este Worker, sin barra final. De ella salen el emisor OAuth y el
     // recurso de los tokens (`<URL_MCP>/mcp`).
     "URL_MCP": "http://127.0.0.1:8788"

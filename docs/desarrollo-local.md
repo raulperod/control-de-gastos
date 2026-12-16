@@ -202,6 +202,16 @@ Las pruebas del backend corren siempre contra el Supabase local y **vacían** la
 de `finanzas`. Nunca dos suites del backend a la vez: comparten la base. Para compilar:
 `cd frontend && npm run build`.
 
+### Servidor MCP en local
+
+Vite no pasa por el Worker, así que con este montaje Ajustes → Apps conectadas y `/conectar` no
+funcionan. Para ensayar `gastos-mcp` se usa el ensayo con el Worker real: «En local» →
+«Con el servidor MCP» de [despliegue.md](despliegue.md). Ahí están `MCP_INTERNO` y
+`FINANZAS_LLAVE_PUBLICA_MCP` en `nube\.dev.vars` (y `-e FINANZAS_LLAVE_PUBLICA_MCP` en el
+`docker run`), `MCP_INTERNO` y `LLAVE_PRIVADA_INTERNA` en `nube-mcp\.dev.vars`, `URL_APP`
+(`http://127.0.0.1:8787`) y los dos `wrangler dev`, uno por consola. Las pruebas del MCP no
+necesitan nada de esto: `cd nube-mcp && npm run pruebas`.
+
 ## 7. Datos de ejemplo
 
 El sembrado de datos de ejemplo de la versión local ya no existe: cargaba datos sin dueño y

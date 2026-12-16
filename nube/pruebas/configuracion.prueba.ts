@@ -62,6 +62,10 @@ describe("wrangler.jsonc (ensayo)", () => {
     expect(ensayo.workers_dev).toBe(true);
     expect(ensayo.routes).toBeUndefined();
   });
+
+  it("no enlaza el MCP: gastos-mcp solo existe en producción y el ensayo no debe llamarlo", () => {
+    expect(leerConfiguracion("wrangler.jsonc").services).toBeUndefined();
+  });
 });
 
 describe("wrangler.produccion.jsonc", () => {
@@ -73,15 +77,37 @@ describe("wrangler.produccion.jsonc", () => {
     expect(produccion.routes).toEqual([{ pattern: "gastos.raulperod.com", custom_domain: true }]);
   });
 
-  it("difiere del ensayo solo en nombre, workers_dev y rutas", () => {
-    const sinDiferencias = ({ name: _n, workers_dev: _w, routes: _r, ...resto }: Record<string, unknown>) => resto;
+  it("enlaza el MCP de producción", () => {
+    expect(produccion.services).toEqual([{ binding: "MCP", service: "gastos-mcp" }]);
+  });
+
+  it("difiere del ensayo solo en nombre, workers_dev, rutas y el enlace al MCP", () => {
+    const sinDiferencias = ({
+      name: _n,
+      workers_dev: _w,
+      routes: _r,
+      services: _s,
+      ...resto
+    }: Record<string, unknown>) => resto;
     expect(sinDiferencias(produccion)).toEqual(sinDiferencias(leerConfiguracion("wrangler.jsonc")));
   });
 });
 
 describe("wrangler.sin-contenedor.jsonc", () => {
+  const local = leerConfiguracion("wrangler.sin-contenedor.jsonc");
+
   it("apaga la observabilidad", () => {
-    expect(leerConfiguracion("wrangler.sin-contenedor.jsonc").observability.enabled).toBe(false);
+    expect(local.observability.enabled).toBe(false);
+  });
+
+  it("enlaza el gastos-mcp local de wrangler dev", () => {
+    expect(local.services).toEqual([{ binding: "MCP", service: "gastos-mcp" }]);
+  });
+
+  it("es el Worker al que enlaza nube-mcp/wrangler.jsonc, en el puerto que este usa como URL_APP", () => {
+    const mcp = JSON.parse(sinComentarios(readFileSync(resolve(raiz, "../nube-mcp/wrangler.jsonc"), "utf8")));
+    expect(mcp.services).toEqual([{ binding: "APP", service: local.name }]);
+    expect(mcp.vars.URL_APP).toBe("http://127.0.0.1:8787");
   });
 });
 

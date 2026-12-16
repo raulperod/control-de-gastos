@@ -21,6 +21,8 @@ El archivo no se versiona. Se crea a mano; `nube\.dev.vars.example` es la planti
 | `FINANZAS_URL_BASE_DATOS` | `postgresql+psycopg://api_finanzas:<contraseña de CONTRASENA_LOCAL en scripts\preparar_base_local.py>@host.docker.internal:55322/postgres` |
 | `FINANZAS_SUPABASE_URL` | `http://127.0.0.1:55321` |
 | `FINANZAS_URL_LLAVES` | `http://host.docker.internal:55321/auth/v1/.well-known/jwks.json` |
+| `MCP_INTERNO` | Solo para ensayar el MCP: un valor aleatorio, el mismo que en `nube-mcp\.dev.vars` |
+| `FINANZAS_LLAVE_PUBLICA_MCP` | Solo para ensayar el MCP: la JWK pública de usar y tirar (ver «Con el servidor MCP») |
 
 ### Pasos
 
@@ -53,6 +55,7 @@ El archivo no se versiona. Se crea a mano; `nube\.dev.vars.example` es la planti
        -e "FINANZAS_URL_BASE_DATOS=postgresql+psycopg://api_finanzas:<contraseña>@host.docker.internal:55322/postgres" ^
        -e FINANZAS_SUPABASE_URL=http://127.0.0.1:55321 ^
        -e FINANZAS_URL_LLAVES=http://host.docker.internal:55321/auth/v1/.well-known/jwks.json ^
+       -e "FINANZAS_LLAVE_PUBLICA_MCP=<la misma JWK pública de nube\.dev.vars; omítela sin MCP>" ^
        control-gastos-api:local
      cd nube
      npx wrangler dev -c wrangler.sin-contenedor.jsonc --ip 127.0.0.1 --port 8787
@@ -85,6 +88,37 @@ El archivo no se versiona. Se crea a mano; `nube\.dev.vars.example` es la planti
 
    `sembrar.ts` se niega a correr si la cuenta ya tiene gastos. Los límites del contenedor
    son los de `standard-1` (1/2 vCPU, 4 GiB), el tamaño de producción.
+
+### Con el servidor MCP
+
+Para ensayar `gastos-mcp` contra la app local (Windows, con el contenedor aparte del paso 3).
+Las llaves y el secreto son de usar y tirar y viven solo en los `.dev.vars`, que git ignora.
+
+1. **Par de llaves local.** La privada va directo a `nube-mcp\.dev.vars`; la pública se imprime:
+
+   ```bat
+   node scripts\generar_llave_mcp.mjs --destino node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>require('fs').appendFileSync('nube-mcp/.dev.vars','LLAVE_PRIVADA_INTERNA='+d.trim()+'\n'))"
+   ```
+
+2. **`nube\.dev.vars`**: agrega `FINANZAS_LLAVE_PUBLICA_MCP=<la pública impresa>` y
+   `MCP_INTERNO=<un valor aleatorio>`. **`nube-mcp\.dev.vars`**: agrega el mismo `MCP_INTERNO`.
+   Pasa también la pública al contenedor con `-e FINANZAS_LLAVE_PUBLICA_MCP=...` (paso 3).
+3. **Los dos Workers, cada uno en su consola.** Wrangler enlaza los Service Bindings entre procesos
+   (`env.MCP (gastos-mcp) [connected]` y `env.APP (control-gastos-ensayo-sin-contenedor) [connected]`).
+   `-c a -c b` en un solo proceso no sirve: expone solo el primero y el MCP necesita su puerto:
+
+   ```bat
+   cd nube && npx wrangler dev -c wrangler.sin-contenedor.jsonc --ip 127.0.0.1 --port 8787
+   cd nube-mcp && npm run dev
+   ```
+
+   `nube-mcp\wrangler.jsonc` ya trae `URL_APP=http://127.0.0.1:8787` (la pantalla `/conectar`) y
+   `URL_MCP=http://127.0.0.1:8788`. El cliente MCP se conecta a `http://127.0.0.1:8788/mcp`.
+4. Al terminar, borra `nube-mcp\.dev.vars` y las líneas del MCP de `nube\.dev.vars`; el KV local
+   queda en `nube-mcp\.wrangler\` (ignorado).
+
+Sin `gastos-mcp` corriendo, las rutas de Ajustes → Apps conectadas y `/conectar` responden 503; el
+resto de la app funciona igual.
 
 ### Cómo detener todo
 
@@ -962,6 +996,9 @@ herramienta firma un token interno de 60 s y llama al Worker `control-gastos` po
 `scripts\desplegar.py` corre sus pruebas y lo publica **después** de la app, con
 `nube-mcp\wrangler.produccion.jsonc`. Con `--entorno ensayo` no lo publica (no hay configuración
 de ensayo y se publicaría el de producción): imprime «gastos-mcp solo se publica en producción».
+Por lo mismo, `nube\wrangler.jsonc` (ensayo) no enlaza `MCP`: el ensayo en Cloudflare responde 503
+en las rutas de conexiones en lugar de llamar al MCP de producción. Para ensayar el MCP en tu equipo,
+ver «En local» → «Con el servidor MCP».
 
 Secretos y valores (ninguno va en el repositorio, el frontend ni el chat):
 

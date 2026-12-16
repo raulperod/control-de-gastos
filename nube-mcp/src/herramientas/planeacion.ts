@@ -172,6 +172,8 @@ const verMetas = definir({
   esquema: z.object({
     meta: idONombre.optional().describe("Meta por id o nombre"),
     incluir_archivadas: z.boolean().optional(),
+    pagina,
+    por_pagina: porPagina,
   }),
   anotaciones: ANOTACIONES_LECTURA,
   async ejecutar(ctx, args) {
@@ -191,7 +193,8 @@ const verMetas = definir({
       };
     }
     const metas = lista(await leer(ctx, `/api/metas${consulta([["incluir_archivadas", args.incluir_archivadas]])}`));
-    return { texto: listado(metas, lineaMeta, "No hay metas de ahorro."), datos: { metas } };
+    const { pagina: pedazo, aviso } = paginar(metas, args.pagina, args.por_pagina);
+    return { texto: renglones(aviso, listado(pedazo, lineaMeta, "No hay metas de ahorro.")), datos: { metas: pedazo } };
   },
 });
 
@@ -210,6 +213,8 @@ const verRecurrentes = definir({
     vista: z.enum(["pendientes", "gastos", "ingresos", "comprometido"]).default("pendientes"),
     incluir_inactivas: z.boolean().optional(),
     mes: mes.optional(),
+    pagina,
+    por_pagina: porPagina,
   }),
   anotaciones: ANOTACIONES_LECTURA,
   async ejecutar(ctx, args) {
@@ -223,32 +228,38 @@ const verRecurrentes = definir({
     }
     if (args.vista === "gastos" || args.vista === "ingresos") {
       const ruta = `/api/${args.vista}-recurrentes${consulta([["incluir_inactivas", args.incluir_inactivas]])}`;
-      const plantillas = lista(await leer(ctx, ruta));
+      const { pagina: plantillas, aviso } = paginar(lista(await leer(ctx, ruta)), args.pagina, args.por_pagina);
       return {
-        texto: listado(
-          plantillas,
-          (p) =>
-            `id ${p.id} · ${p.descripcion} · ${pesos(p.monto_centavos)} ${p.periodicidad}` +
-            (p.dia_cobro ? ` (día ${p.dia_cobro})` : "") +
-            (p.proxima_ocurrencia ? ` · próxima ${fechaVisible(p.proxima_ocurrencia)}` : "") +
-            (p.activa === false ? " · inactiva" : ""),
-          "No hay plantillas.",
+        texto: renglones(
+          aviso,
+          listado(
+            plantillas,
+            (p) =>
+              `id ${p.id} · ${p.descripcion} · ${pesos(p.monto_centavos)} ${p.periodicidad}` +
+              (p.dia_cobro ? ` (día ${p.dia_cobro})` : "") +
+              (p.proxima_ocurrencia ? ` · próxima ${fechaVisible(p.proxima_ocurrencia)}` : "") +
+              (p.activa === false ? " · inactiva" : ""),
+            "No hay plantillas.",
+          ),
         ),
         datos: { plantillas },
       };
     }
     const p = objeto(await leer(ctx, "/api/recurrentes/pendientes"));
     const porFecha = (a: Objeto, b: Objeto) => String(a.fecha).localeCompare(String(b.fecha));
-    const gastos = lista(p.gastos ?? []).sort(porFecha);
-    const ingresos = lista(p.ingresos ?? []).sort(porFecha);
+    // Se ordenan antes de paginar: la primera página trae las más antiguas, las que se confirman primero.
+    const gastos = paginar(lista(p.gastos ?? []).sort(porFecha), args.pagina, args.por_pagina);
+    const ingresos = paginar(lista(p.ingresos ?? []).sort(porFecha), args.pagina, args.por_pagina);
     return {
       texto: renglones(
         `Gastos por confirmar (${pesos(p.total_gastos_centavos)}):`,
-        listado(gastos, lineaPendiente, "Ninguno."),
+        gastos.aviso,
+        listado(gastos.pagina, lineaPendiente, "Ninguno."),
         `Ingresos por confirmar (${pesos(p.total_ingresos_centavos)}):`,
-        listado(ingresos, lineaPendiente, "Ninguno."),
+        ingresos.aviso,
+        listado(ingresos.pagina, lineaPendiente, "Ninguno."),
       ),
-      datos: { ...p, gastos, ingresos },
+      datos: { ...p, gastos: gastos.pagina, ingresos: ingresos.pagina },
     };
   },
 });

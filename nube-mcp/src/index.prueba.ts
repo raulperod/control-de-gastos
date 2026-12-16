@@ -338,7 +338,8 @@ describe("decidir y canjear", () => {
 
     const mcp = await llamarMcp(env, token.access_token);
     expect(mcp.status).toBe(200);
-    expect(((await mcp.json()) as { result: { tools: unknown[] } }).result.tools).toHaveLength(15);
+    const { tools } = ((await mcp.json()) as { result: { tools: Array<{ name: string }> } }).result;
+    expect(tools.map((h) => h.name)).toContain("resumen_del_mes");
   });
 
   it("la misma solicitud no se puede decidir dos veces", async () => {

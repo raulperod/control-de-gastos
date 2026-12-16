@@ -52,7 +52,7 @@ async function ejecutar(
   args: unknown,
 ): Promise<ResultadoMcp> {
   const { permiso, verbo } = PERMISO_DE[herramienta.tipo];
-  if (!props.permisos.includes(permiso)) return resultadoDeError(`Esta conexión no tiene permiso para ${verbo}`);
+  if (!props.permisos.includes(permiso)) return resultadoDeError(`Esta conexión no tiene permiso para ${verbo}.`);
   const contexto: ContextoHerramienta = {
     pedir: (metodo, ruta, cuerpo) => pedirApp(env, props, grant, herramienta.nombre, metodo, ruta, cuerpo),
     resolver: (tipo, valor) => resolver(env, props, grant, herramienta.nombre, tipo, valor),

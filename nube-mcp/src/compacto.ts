@@ -47,10 +47,11 @@ export function tasa(bps: unknown): string {
 
 /** `{anio, mes}` del mes en curso en la zona de la app. */
 export function mesDeHoy(instante: Date = new Date()): { anio: number; mes: number } {
-  // `en-CA` escribe las fechas como AAAA-MM-DD.
-  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_APP, year: "numeric", month: "2-digit" }).format(instante);
-  const [anio, mes] = hoy.split("-").map(Number);
-  return { anio: anio!, mes: mes! };
+  const partes = new Intl.DateTimeFormat("en-US", { timeZone: ZONA_APP, year: "numeric", month: "numeric" }).formatToParts(
+    instante,
+  );
+  const parte = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value);
+  return { anio: parte("year"), mes: parte("month") };
 }
 
 /** Una página de `elementos` (1-indexada) y el renglón que la describe. */
@@ -58,7 +59,7 @@ export function paginar<T>(elementos: T[], pagina: number, porPagina: number): {
   const total = elementos.length;
   const paginas = Math.max(1, Math.ceil(total / porPagina));
   const inicio = (pagina - 1) * porPagina;
-  const aviso = total > porPagina ? `Página ${pagina} de ${paginas} (${total} en total).` : "";
+  const aviso = total > 0 ? `Página ${pagina} de ${paginas} (${total} en total).` : "";
   return { pagina: elementos.slice(inicio, inicio + porPagina), aviso };
 }
 

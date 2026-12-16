@@ -57,7 +57,7 @@ describe("permisos", () => {
     const r = await llamar(env, "ver_etiquetas_y_preferencias", {}, sinLeer);
     expect(r.estado).toBe(200);
     expect(r.esError).toBe(true);
-    expect(r.texto).toBe("Esta conexión no tiene permiso para leer");
+    expect(r.texto).toBe("Esta conexión no tiene permiso para leer.");
     expect(llamadas).toEqual([]);
   });
 });

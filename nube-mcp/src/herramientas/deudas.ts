@@ -1,5 +1,6 @@
 // Lectura de lo que se debe: tarjetas, estados de cuenta, compras a meses y créditos.
 import { z } from "zod";
+import { ErrorDeHerramienta } from "../errores";
 import {
   type Objeto,
   fecha as fechaVisible,
@@ -48,21 +49,31 @@ const verTarjetas = definir({
   tipo: "lectura",
   descripcion:
     "Tarjetas de crédito con su periodo en curso: fechas de corte y de pago, pago para no generar " +
-    "intereses, próximo pago, saldo vencido, deuda y crédito disponible. Con tarjeta (id o alias), solo " +
-    "esa. Con incluir_inactivas, solo la lista de tarjetas, también las desactivadas.",
+    "intereses, próximo pago, saldo vencido, deuda y crédito disponible. vista «resumen» (por omisión): " +
+    "las tarjetas activas, o solo tarjeta (id o alias). vista «catalogo»: datos de cada tarjeta (días de " +
+    "corte y pago, límite), con incluir_inactivas también las desactivadas.",
   esquema: z.object({
-    tarjeta: idONombre.optional().describe("Tarjeta por id o alias"),
-    incluir_inactivas: z.boolean().optional(),
+    vista: z.enum(["resumen", "catalogo"]).default("resumen"),
+    tarjeta: idONombre.optional().describe("Tarjeta por id o alias (solo vista resumen)"),
+    incluir_inactivas: z.boolean().optional().describe("Solo vista catalogo"),
   }),
   anotaciones: ANOTACIONES_LECTURA,
   async ejecutar(ctx, args) {
+    if (args.vista === "resumen" && args.incluir_inactivas !== undefined) {
+      throw new ErrorDeHerramienta(
+        "incluir_inactivas solo vale con vista «catalogo»; el resumen muestra solo las tarjetas activas.",
+      );
+    }
+    if (args.vista === "catalogo" && args.tarjeta !== undefined) {
+      throw new ErrorDeHerramienta("tarjeta solo vale con vista «resumen»; el catálogo lista todas las tarjetas.");
+    }
     if (args.tarjeta !== undefined) {
       const id = await ctx.resolver("tarjeta", args.tarjeta);
       const resumen = objeto(await leer(ctx, `/api/tarjetas/${id}/resumen`));
       return { texto: lineaResumenTarjeta(resumen), datos: resumen };
     }
-    if (args.incluir_inactivas) {
-      const tarjetas = lista(await leer(ctx, `/api/tarjetas${consulta([["incluir_inactivas", true]])}`));
+    if (args.vista === "catalogo") {
+      const tarjetas = lista(await leer(ctx, `/api/tarjetas${consulta([["incluir_inactivas", args.incluir_inactivas]])}`));
       return {
         texto: listado(
           tarjetas,
@@ -161,6 +172,8 @@ const verMsi = definir({
     solo_activas: z.boolean().optional(),
     tarjeta: idONombre.optional().describe("Solo las de esta tarjeta (vista lista)"),
     meses: mesesDeProyeccion,
+    pagina,
+    por_pagina: porPagina,
   }),
   anotaciones: ANOTACIONES_LECTURA,
   async ejecutar(ctx, args) {
@@ -195,7 +208,8 @@ const verMsi = definir({
     const compras = lista(
       await leer(ctx, `/api/msi${consulta([["solo_activas", args.solo_activas], ["tarjeta_id", tarjeta]])}`),
     );
-    return { texto: listado(compras, lineaCompra, "No hay compras a meses."), datos: { compras } };
+    const { pagina: pedazo, aviso } = paginar(compras, args.pagina, args.por_pagina);
+    return { texto: renglones(aviso, listado(pedazo, lineaCompra, "No hay compras a meses.")), datos: { compras: pedazo } };
   },
 });
 
@@ -223,6 +237,8 @@ const verCreditos = definir({
     solo_activos: z.boolean().optional(),
     tipo: z.enum(["nomina", "automotriz", "personal", "hipotecario"]).optional(),
     meses: mesesDeProyeccion,
+    pagina,
+    por_pagina: porPagina,
   }),
   anotaciones: ANOTACIONES_LECTURA,
   async ejecutar(ctx, args) {
@@ -261,9 +277,13 @@ const verCreditos = definir({
     const creditos = lista(
       await leer(ctx, `/api/creditos${consulta([["solo_activos", args.solo_activos], ["tipo", args.tipo]])}`),
     );
+    const { pagina: pedazo, aviso } = paginar(creditos, args.pagina, args.por_pagina);
     // La lista de la app trae la tabla completa de cada crédito: los datos van sin ella.
-    const resumidos = creditos.map(({ pagos: _p, abonos: _a, ...resto }) => resto);
-    return { texto: listado(creditos, lineaCredito, "No hay créditos registrados."), datos: { creditos: resumidos } };
+    const resumidos = pedazo.map(({ pagos: _p, abonos: _a, ...resto }) => resto);
+    return {
+      texto: renglones(aviso, listado(pedazo, lineaCredito, "No hay créditos registrados.")),
+      datos: { creditos: resumidos },
+    };
   },
 });
 

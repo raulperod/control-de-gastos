@@ -1,6 +1,6 @@
 // Las quince herramientas de lectura contra una app falsa: la ruta y el método que piden, y una
 // línea clave del texto. Todos los datos son ficticios.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { entornoMcp, json, llamar } from "../../pruebas/mcp";
 
 const TARJETAS = [
@@ -258,11 +258,34 @@ describe("ver_tarjetas", () => {
     expect(r.texto).toContain("Banco Ficticio");
   });
 
-  it("incluir_inactivas → GET /api/tarjetas?incluir_inactivas=true", async () => {
+  it("catalogo → GET /api/tarjetas", async () => {
+    const { env, llamadas } = await entornoMcp({ "GET /api/tarjetas": json([TARJETA]) });
+    const r = await llamar(env, "ver_tarjetas", { vista: "catalogo" });
+    expect(llamadas).toEqual(["GET /api/tarjetas"]);
+    expect(r.texto).toContain("corte día 14");
+  });
+
+  it("catalogo con incluir_inactivas → GET /api/tarjetas?incluir_inactivas=true", async () => {
     const { env, llamadas } = await entornoMcp({ "GET /api/tarjetas": json([{ ...TARJETA, activa: false }]) });
-    const r = await llamar(env, "ver_tarjetas", { incluir_inactivas: true });
+    const r = await llamar(env, "ver_tarjetas", { vista: "catalogo", incluir_inactivas: true });
     expect(llamadas).toEqual(["GET /api/tarjetas?incluir_inactivas=true"]);
     expect(r.texto).toContain("inactiva");
+  });
+
+  it("resumen con incluir_inactivas → error que lo explica, sin llamar a la app", async () => {
+    const { env, llamadas } = await entornoMcp({});
+    const r = await llamar(env, "ver_tarjetas", { incluir_inactivas: true });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toContain("catalogo");
+    expect(llamadas).toEqual([]);
+  });
+
+  it("catalogo con tarjeta → error que lo explica, sin llamar a la app", async () => {
+    const { env, llamadas } = await entornoMcp({});
+    const r = await llamar(env, "ver_tarjetas", { vista: "catalogo", tarjeta: 4 });
+    expect(r.esError).toBe(true);
+    expect(r.texto).toContain("resumen");
+    expect(llamadas).toEqual([]);
   });
 });
 
@@ -690,5 +713,114 @@ describe("simular", () => {
     expect(llamadas).toEqual(["GET /api/simulador?meses=3"]);
     expect(r.texto).toContain("ene 2027");
     expect(r.texto).toContain("$10,000.00");
+  });
+});
+
+describe("sin mes", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("ver_presupuestos sin mes pide el mes en curso de America/Mexico_City", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 2027-01-01 05:30 UTC: todavía 31 de diciembre en la Ciudad de México.
+    vi.setSystemTime(new Date(Date.UTC(2027, 0, 1, 5, 30)));
+    const { env, llamadas } = await entornoMcp({
+      "GET /api/presupuestos": json({
+        anio: 2026,
+        mes: 12,
+        presupuestos: [],
+        total_presupuestado_centavos: 0,
+        total_gastado_centavos: 0,
+        porcentaje_total: 0,
+        nivel_alerta: "normal",
+      }),
+    });
+    const r = await llamar(env, "ver_presupuestos");
+    expect(r.esError).toBe(false);
+    expect(llamadas).toEqual(["GET /api/presupuestos?anio=2026&mes=12"]);
+  });
+});
+
+describe("paginación en el Worker", () => {
+  const varias = <T extends object>(base: T, n: number, cambiar: (i: number) => Partial<T>) =>
+    Array.from({ length: n }, (_, i) => ({ ...base, ...cambiar(i + 1) }));
+
+  it("ver_msi lista: página 2 de 2", async () => {
+    const compras = varias(COMPRA, 3, (i) => ({ id: i, descripcion: `Compra Ejemplo ${i}` }));
+    const { env } = await entornoMcp({ "GET /api/msi": json(compras) });
+    const r = await llamar(env, "ver_msi", { pagina: 2, por_pagina: 2 });
+    expect(r.texto).toContain("Página 2 de 2");
+    expect(r.texto).toContain("Compra Ejemplo 3");
+    expect(r.texto).not.toContain("Compra Ejemplo 1");
+    expect(r.estructurado.compras).toHaveLength(1);
+  });
+
+  it("ver_creditos lista: página 1 de 2", async () => {
+    const creditos = varias(CREDITO, 3, (i) => ({ id: i, descripcion: `Crédito Ejemplo ${i}` }));
+    const { env } = await entornoMcp({ "GET /api/creditos": json(creditos) });
+    const r = await llamar(env, "ver_creditos", { por_pagina: 2 });
+    expect(r.texto).toContain("Página 1 de 2");
+    expect(r.texto).toContain("Crédito Ejemplo 2");
+    expect(r.texto).not.toContain("Crédito Ejemplo 3");
+  });
+
+  it("ver_metas lista: por_pagina mayor que 50 es error", async () => {
+    const { env, llamadas } = await entornoMcp({});
+    const r = await llamar(env, "ver_metas", { por_pagina: 51 });
+    expect(r.esError).toBe(true);
+    expect(llamadas).toEqual([]);
+  });
+
+  it("ver_metas lista: página 2 de 3", async () => {
+    const metas = Array.from({ length: 3 }, (_, i) => ({
+      id: i + 1,
+      nombre: `Meta Ejemplo ${i + 1}`,
+      monto_objetivo_centavos: 100000,
+      estado: "activa",
+      total_aportado_centavos: 0,
+      restante_centavos: 100000,
+      porcentaje: 0,
+    }));
+    const { env } = await entornoMcp({ "GET /api/metas": json(metas) });
+    const r = await llamar(env, "ver_metas", { pagina: 2, por_pagina: 1 });
+    expect(r.texto).toContain("Página 2 de 3");
+    expect(r.texto).toContain("Meta Ejemplo 2");
+    expect(r.texto).not.toContain("Meta Ejemplo 3");
+  });
+
+  it("ver_recurrentes plantillas: página 2 de 2", async () => {
+    const plantillas = Array.from({ length: 3 }, (_, i) => ({
+      id: i + 1,
+      descripcion: `Servicio Ejemplo ${i + 1}`,
+      monto_centavos: 10000,
+      periodicidad: "mensual",
+      activa: true,
+    }));
+    const { env } = await entornoMcp({ "GET /api/gastos-recurrentes": json(plantillas) });
+    const r = await llamar(env, "ver_recurrentes", { vista: "gastos", pagina: 2, por_pagina: 2 });
+    expect(r.texto).toContain("Página 2 de 2");
+    expect(r.texto).toContain("Servicio Ejemplo 3");
+    expect(r.texto).not.toContain("Servicio Ejemplo 1");
+  });
+
+  it("ver_recurrentes pendientes: la página 1 trae las más antiguas", async () => {
+    const pendiente = (fecha: string) => ({
+      recurrente_id: 5,
+      descripcion: "Internet Ejemplo",
+      fecha,
+      monto_sugerido_centavos: 59900,
+      dias_de_retraso: 1,
+    });
+    const { env } = await entornoMcp({
+      "GET /api/recurrentes/pendientes": json({
+        ingresos: [],
+        gastos: [pendiente("2026-12-05"), pendiente("2026-10-05"), pendiente("2026-11-05")],
+        total_ingresos_centavos: 0,
+        total_gastos_centavos: 179700,
+      }),
+    });
+    const r = await llamar(env, "ver_recurrentes", { por_pagina: 2 });
+    expect(r.texto).toContain("Página 1 de 2");
+    expect(r.texto.indexOf("05/10/2026")).toBeLessThan(r.texto.indexOf("05/11/2026"));
+    expect(r.texto).not.toContain("05/12/2026");
   });
 });

@@ -11,6 +11,8 @@ export interface RespuestaApp {
 
 /** Esperas entre reintentos (ms) ante un contenedor dormido: suman 20 s. */
 const ESPERAS_MS = [1000, 2000, 4000, 8000, 5000];
+/** Lo pone `control-gastos` en un 503 cuya petición seguro no llegó al backend (ver `nube/src/worker.ts`). */
+export const ENCABEZADO_SIN_ENTREGA = "X-Gastos-Sin-Entrega";
 const MENSAJE_DESPERTANDO = "La app está despertando; intenta de nuevo";
 const MENSAJE_SIN_CONFIRMAR = "No se pudo confirmar si se guardó. Revisa antes de repetirlo.";
 const MENSAJE_GENERICO = "No se pudo completar; no se cambió nada";
@@ -49,6 +51,7 @@ export async function pedirApp(
   cuerpo?: unknown,
 ): Promise<RespuestaApp> {
   const url = `${env.URL_APP.trim().replace(/\/+$/, "")}${ruta}`;
+  const esLectura = metodo.toUpperCase() === "GET";
 
   for (let intento = 0; ; intento++) {
     // Un token por intento: la espera acumulada puede acercarse a su vigencia de 60 s.
@@ -65,8 +68,14 @@ export async function pedirApp(
       });
     } catch {
       // Una excepción puede llegar después de que el backend aplicó el cambio: solo un GET se repite.
-      if (metodo.toUpperCase() !== "GET") throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
+      if (!esLectura) throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
       respuesta = null;
+    }
+
+    // Una escritura solo se repite si la app marcó que la petición no llegó al backend: un 503
+    // sin marca pudo salir de una desconexión posterior a guardar.
+    if (respuesta && respuesta.status === 503 && !esLectura && respuesta.headers.get(ENCABEZADO_SIN_ENTREGA) !== "1") {
+      throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
     }
 
     if (respuesta && respuesta.status !== 503) {
@@ -76,6 +85,8 @@ export async function pedirApp(
       if (estado === 401) throw new ErrorDeConexion();
       if (estado === 403) throw new ErrorDeHerramienta(detalle(datos, MENSAJE_PERMISO));
       if ([400, 404, 409, 422].includes(estado)) throw new ErrorDeHerramienta(detalle(datos, MENSAJE_GENERICO));
+      // Un 5xx en una escritura no prueba que no se guardó.
+      if (estado >= 500 && !esLectura) throw new ErrorDeHerramienta(MENSAJE_SIN_CONFIRMAR);
       throw new ErrorDeHerramienta(MENSAJE_GENERICO);
     }
 

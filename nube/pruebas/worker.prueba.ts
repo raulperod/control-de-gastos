@@ -294,6 +294,73 @@ describe("atender", () => {
     expect(respuesta.headers.get("Cache-Control")).toBe("no-store");
   });
 
+  describe("marca de petición no entregada", () => {
+    const MARCA = "X-Gastos-Sin-Entrega";
+
+    it.each([
+      ["There is no Container instance available at this time.\nThis is likely...", 503],
+      ["Failed to start container: x", 500],
+      ["Too many requests", 429],
+    ])("marca el 503 cuando la librería no llegó al backend (%s)", async (texto, estado) => {
+      const m = montar({ respuestaContenedor: () => new Response(texto, { status: estado }) });
+      const respuesta = await atenderCon(m, conToken(await firmar()));
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.headers.get(MARCA)).toBe("1");
+    });
+
+    it.each([
+      ["Container suddenly disconnected, try again", 500],
+      ["Error proxying request to container: x", 500],
+      ["Internal Server Error", 500],
+    ])("no marca un error que pudo llegar después de la entrega (%s)", async (texto, estado) => {
+      const m = montar({ respuestaContenedor: () => new Response(texto, { status: estado }) });
+      const respuesta = await atenderCon(m, conToken(await firmar()));
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.headers.get(MARCA)).toBeNull();
+    });
+
+    it("no marca el 503 cuando el contenedor lanza: no se sabe si llegó", async () => {
+      const m = montar({
+        respuestaContenedor: () => {
+          throw new Error("Network connection lost.");
+        },
+      });
+      const respuesta = await atenderCon(m, conToken(await firmar()));
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.headers.get(MARCA)).toBeNull();
+    });
+
+    it("marca los 503 que da el Worker antes de tocar el contenedor", async () => {
+      const sinUrl = await atenderCon(montar({ urlSupabase: "" }), conToken("x"));
+      expect(sinUrl.headers.get(MARCA)).toBe("1");
+      const sinBase = await atenderCon(montar({ urlBaseDatos: "" }), conToken(await firmar()));
+      expect(sinBase.headers.get(MARCA)).toBe("1");
+      const sinLlaves = await atenderCon(
+        montar({
+          llaves: (async () => {
+            throw new TypeError("fetch failed");
+          }) as unknown as JWTVerifyGetKey,
+        }),
+        conToken(await firmar()),
+      );
+      expect(sinLlaves.status).toBe(503);
+      expect(sinLlaves.headers.get(MARCA)).toBe("1");
+    });
+
+    it("quita la marca si la trae una respuesta del backend", async () => {
+      const m = montar({
+        respuestaContenedor: () =>
+          new Response('{"detail":"x"}', {
+            status: 503,
+            headers: { "Content-Type": "application/json", [MARCA]: "1" },
+          }),
+      });
+      const respuesta = await atenderCon(m, conToken(await firmar()));
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.headers.get(MARCA)).toBeNull();
+    });
+  });
+
   it("no tapa un 5xx JSON legítimo del backend", async () => {
     const m = montar({
       respuestaContenedor: () =>

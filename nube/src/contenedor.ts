@@ -30,14 +30,20 @@ export class ContenedorApi extends Container<VariablesDelContenedor> {
   }
 
   // `containerFetch` espera 20 s fijos y no deja cambiarlo; se arranca antes con plazo propio.
-  // Si el arranque falla, la excepción llega al Worker, que responde 503.
+  // Si el arranque falla se responde con el texto de la librería: el Worker sabe así que la
+  // petición no llegó al backend y marca su 503 (una excepción no lo distinguiría).
   override async fetch(peticion: Request): Promise<Response> {
     // Como la librería: tras reiniciar el objeto, el estado guardado puede seguir sano con el contenedor apagado.
     if (!this.ctx.container?.running || (await this.getState()).status !== "healthy") {
-      await this.startAndWaitForPorts({
-        ports: PUERTO_CONTENEDOR,
-        cancellationOptions: { portReadyTimeoutMS: ESPERA_ARRANQUE_MS },
-      });
+      try {
+        await this.startAndWaitForPorts({
+          ports: PUERTO_CONTENEDOR,
+          cancellationOptions: { portReadyTimeoutMS: ESPERA_ARRANQUE_MS },
+        });
+      } catch (error) {
+        console.error("Falla del contenedor:", error instanceof Error ? error.message : "error desconocido");
+        return new Response("Failed to start container", { status: 500 });
+      }
     }
     return super.fetch(peticion);
   }

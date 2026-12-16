@@ -45,20 +45,21 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-/** Corre `promesa` adelantando el reloj falso; devuelve también los ms avanzados. */
-async function correr<T>(promesa: Promise<T>): Promise<{ resultado: PromiseSettledResult<T>; avanzado: number }> {
+/**
+ * Corre `promesa` adelantando el reloj falso. El tope es de vueltas y no de tiempo falso: la firma
+ * del token es criptografía real y puede tardar varias vueltas sin que haya espera pendiente.
+ */
+async function correr<T>(promesa: Promise<T>): Promise<{ resultado: PromiseSettledResult<T> }> {
   let resultado: PromiseSettledResult<T> | undefined;
   promesa.then(
     (value) => (resultado = { status: "fulfilled", value }),
     (reason) => (resultado = { status: "rejected", reason }),
   );
-  let avanzado = 0;
-  while (!resultado && avanzado < 60_000) {
+  for (let vuelta = 0; !resultado && vuelta < 5_000; vuelta++) {
     await new Promise((r) => setImmediate(r));
     await vi.advanceTimersByTimeAsync(500);
-    avanzado += 500;
   }
-  return { resultado: resultado!, avanzado };
+  return { resultado: resultado! };
 }
 
 async function pedir(...args: [string, string, unknown?]) {
@@ -114,10 +115,37 @@ describe("pedirApp", () => {
     expect(llamadas.length).toBe(1);
   });
 
-  it("un 503 con respuesta sí se reintenta en un POST", async () => {
-    responder(new Response("", { status: 503 }), json({ id: 1 }, 201));
-    expect((await pedir("POST", "/api/gastos", {})).estado).toBe(201);
+  const sinEntrega = () => new Response("", { status: 503, headers: { "X-Gastos-Sin-Entrega": "1" } });
+
+  it.each(["POST", "PUT", "DELETE"])("un %s con 503 marcado «sin entrega» sí se reintenta", async (metodo) => {
+    responder(sinEntrega(), json({ id: 1 }, 201));
+    expect((await pedir(metodo, "/api/gastos", {})).estado).toBe(201);
     expect(llamadas.length).toBe(2);
+  });
+
+  it.each(["POST", "PUT", "DELETE"])("un %s con 503 sin marca no se repite: pudo guardarse", async (metodo) => {
+    responder(new Response("", { status: 503 }), json({ id: 1 }, 201));
+    const e = await pedir(metodo, "/api/gastos", {}).catch((x) => x);
+    expect(e).toBeInstanceOf(ErrorDeHerramienta);
+    expect(e.message).toBe("No se pudo confirmar si se guardó. Revisa antes de repetirlo.");
+    expect(llamadas.length).toBe(1);
+  });
+
+  it("una escritura con 503 marcado durante 20 s: la app está despertando", async () => {
+    responder(sinEntrega());
+    await expect(pedir("POST", "/api/gastos", {})).rejects.toThrow("La app está despertando; intenta de nuevo");
+    expect(llamadas.length).toBeGreaterThan(2);
+  });
+
+  it.each([
+    ["POST", 500],
+    ["PUT", 502],
+    ["DELETE", 504],
+  ])("un %s con %i no dice «no se cambió nada»", async (metodo, estado) => {
+    responder(json({ detail: "x" }, estado));
+    const e = await pedir(metodo, "/api/gastos/1", {}).catch((x) => x);
+    expect(e.message).toBe("No se pudo confirmar si se guardó. Revisa antes de repetirlo.");
+    expect(llamadas.length).toBe(1);
   });
 
   it("solo 503 durante 20 s: la app está despertando", async () => {

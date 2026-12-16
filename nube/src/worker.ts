@@ -34,6 +34,10 @@ const MENSAJE_SOLO_DESDE_LA_APP = "Esta acción solo se puede hacer desde la apl
 const MENSAJE_SIN_LLAVES = "No se pudo verificar tu sesión. Intenta de nuevo en un momento.";
 const MENSAJE_SIN_SERVIDOR = "El servidor no respondió. Intenta de nuevo en un momento.";
 
+// Marca un 503 en que la petición seguro no llegó al backend: gastos-mcp solo repite una escritura
+// con esta marca. Un error que pudo llegar después de que el backend guardó nunca la lleva.
+export const ENCABEZADO_SIN_ENTREGA = "X-Gastos-Sin-Entrega";
+
 export const urlDeSupabase = (entorno: Entorno): string => entorno.FINANZAS_SUPABASE_URL.trim().replace(/\/+$/, "");
 
 function json(estado: number, cuerpo: unknown, encabezados: Record<string, string> = {}): Response {
@@ -45,6 +49,8 @@ function json(estado: number, cuerpo: unknown, encabezados: Record<string, strin
 
 const error = (estado: number, detalle: string, encabezados?: Record<string, string>) =>
   json(estado, { detail: detalle }, encabezados);
+
+const sinEntrega = (detalle: string) => error(503, detalle, { [ENCABEZADO_SIN_ENTREGA]: "1" });
 
 export async function atender(
   peticion: Request,
@@ -68,11 +74,11 @@ export async function atender(
     return deApi(json(200, { estado: "activo", aplicacion: "control-gastos" }));
   }
 
-  if (url === "") return deApi(error(503, MENSAJE_SIN_LLAVES));
+  if (url === "") return deApi(sinEntrega(MENSAJE_SIN_LLAVES));
   // Sin la cadena de conexión el contenedor arrancaría para fallar; mejor no despertarlo.
   if ((entorno.FINANZAS_URL_BASE_DATOS ?? "").trim() === "") {
     console.error("Falta el secreto FINANZAS_URL_BASE_DATOS");
-    return deApi(error(503, MENSAJE_SIN_SERVIDOR));
+    return deApi(sinEntrega(MENSAJE_SIN_SERVIDOR));
   }
 
   const tokenMcp = peticion.headers.get("X-Gastos-Mcp");
@@ -95,7 +101,7 @@ export async function atender(
     case "sin_segundo_paso":
       return deApi(error(401, MENSAJE_SIN_SEGUNDO_PASO, { "WWW-Authenticate": "Bearer" }));
     case "sin_llaves":
-      return deApi(error(503, MENSAJE_SIN_LLAVES));
+      return deApi(sinEntrega(MENSAJE_SIN_LLAVES));
     case "mcp":
       // Una conexión de un agente no administra conexiones: eso es de la persona, con su sesión.
       if (ruta.startsWith("/api/conexiones")) return deApi(error(403, MENSAJE_SOLO_DESDE_LA_APP));
@@ -116,14 +122,19 @@ export async function atender(
   try {
     const inicioContenedor = performance.now();
     const respuesta = await dependencias.contenedor.fetch(new Request(peticion, { headers: encabezados }));
-    if (esFallaDeLaLibreria(respuesta)) return deApi(error(503, MENSAJE_SIN_SERVIDOR));
+    if (esFallaDeLaLibreria(respuesta)) {
+      const noLlego = await noLlegoAlBackend(respuesta);
+      return deApi(noLlego ? sinEntrega(MENSAJE_SIN_SERVIDOR) : error(503, MENSAJE_SIN_SERVIDOR));
+    }
     const protegida = deApi(respuesta);
+    protegida.headers.delete(ENCABEZADO_SIN_ENTREGA);
     protegida.headers.set(
       "Server-Timing",
       conTiempos(protegida.headers.get("Server-Timing"), msSesion, performance.now() - inicioContenedor),
     );
     return protegida;
   } catch {
+    // Una excepción del objeto del contenedor puede llegar después de la entrega: sin marca.
     return deApi(error(503, MENSAJE_SIN_SERVIDOR));
   }
 }
@@ -141,6 +152,15 @@ function conTiempos(delContenedor: string | null, msSesion: number, msContenedor
 function esFallaDeLaLibreria(respuesta: Response): boolean {
   if (respuesta.status < 500 && respuesta.status !== 429) return false;
   return !(respuesta.headers.get("Content-Type") ?? "").toLowerCase().includes("json");
+}
+
+// Solo estos textos de la librería salen antes de abrir la conexión al contenedor (no hay
+// instancia, el arranque falló o fue limitado). «Container suddenly disconnected» y «Error proxying
+// request» pueden llegar con el backend ya ejecutando la petición.
+async function noLlegoAlBackend(respuesta: Response): Promise<boolean> {
+  if (respuesta.status === 429) return true;
+  const texto = await respuesta.text().catch(() => "");
+  return texto.startsWith("There is no Container instance available") || texto.startsWith("Failed to start container");
 }
 
 // Una caché por aislamiento: el JWKS remoto guarda las llaves entre peticiones.

@@ -71,7 +71,8 @@ Configuración del proveedor, igual que Kairos salvo los nombres:
 - Recurso (audiencia de todo token): `https://mcp-gastos.raulperod.com/mcp`. Emisor: el mismo
   Worker. Metadatos en `/.well-known/oauth-protected-resource/mcp` y
   `/.well-known/oauth-authorization-server`.
-- Endpoints: `/autorizar`, `/autorizar/fin`, `/token`, `/registro` (RFC 7591). Client ID Metadata
+- Endpoints: `/autorizar`, `/token`, `/registro` (RFC 7591). No hace falta `/autorizar/fin`:
+  `/interno/decidir` devuelve directamente la redirección de regreso. Client ID Metadata
   Documents activado. PKCE S256 obligatorio para todo cliente.
 - Permisos: `gastos:leer`, `gastos:escribir`, `gastos:borrar`. Se piden los tres de entrada; el
   usuario puede negar escribir y borrar al aceptar.

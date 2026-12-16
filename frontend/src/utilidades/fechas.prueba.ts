@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   diaAnteriorISO,
+  formatearMarcaMexico,
   rangoRapido,
   diaSiguienteISO,
   fechaISODeMarca,
@@ -130,5 +131,22 @@ describe("rangoRapido", () => {
 
   it("«este_anio» va de enero a diciembre", () => {
     expect(rangoRapido("este_anio", "2026-11-10")).toEqual({ desde: "2026-01-01", hasta: "2026-12-31" });
+  });
+});
+
+describe("formatearMarcaMexico", () => {
+  it("muestra un instante UTC en la hora de Ciudad de México", () => {
+    // México no tiene horario de verano desde 2022: siempre UTC-6.
+    expect(formatearMarcaMexico("2026-12-15T05:30:00+00:00")).toBe("14/12/2026 23:30");
+    expect(formatearMarcaMexico("2026-12-15T18:05:00Z")).toBe("15/12/2026 12:05");
+  });
+
+  it("toma como UTC un instante sin zona", () => {
+    expect(formatearMarcaMexico("2026-12-15T05:30:00")).toBe("14/12/2026 23:30");
+  });
+
+  it("devuelve una raya si falta o no es válido", () => {
+    expect(formatearMarcaMexico(null)).toBe("—");
+    expect(formatearMarcaMexico("no es fecha")).toBe("—");
   });
 });

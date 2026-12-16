@@ -9,6 +9,9 @@ import type {
 } from "../tipos";
 import { api } from "./cliente";
 
+/** La dirección que se pega en la app que se quiere conectar. */
+export const DIRECCION_MCP = "https://mcp-gastos.raulperod.com/mcp";
+
 const solicitudes = (id: string) => `/conexiones/solicitudes/${encodeURIComponent(id)}`;
 
 export const conexionesApi = {

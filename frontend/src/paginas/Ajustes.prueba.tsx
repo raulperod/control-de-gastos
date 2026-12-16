@@ -101,6 +101,11 @@ vi.mock("../utilidades/archivos", () => ({
   leerBytes: async () => new Uint8Array([1, 2, 3]),
 }));
 
+vi.mock("../api/conexiones", async (importarOriginal) => ({
+  ...(await importarOriginal<typeof import("../api/conexiones")>()),
+  conexionesApi: { lista: async () => [], actividad: async () => [], revocar: async () => undefined },
+}));
+
 vi.mock("../api/recursos", () => ({
   CLAVE_RESPALDO: ["respaldo"],
   etiquetasApi: { listar: async () => [] },
@@ -436,6 +441,7 @@ describe("Estructura de Ajustes", () => {
       "Exportar movimientos",
       "Mis datos",
       "Respaldo",
+      "Apps conectadas",
       "Contraseña",
       "Verificación en dos pasos",
       "Desbloqueo con Face ID o huella",

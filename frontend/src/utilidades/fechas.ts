@@ -206,3 +206,28 @@ export function vencimientoProximoDeTarjeta(resumen: {
   }
   return textoVencimientoProximo(resumen.proximo_pago_dias);
 }
+
+const FORMATO_MEXICO = new Intl.DateTimeFormat("es-MX", {
+  timeZone: "America/Mexico_City",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * Un instante con zona (`creada_en`, `ultimo_uso`) → `"14/12/2026 23:30"` en la hora de
+ * Ciudad de México. Sin zona se toma como UTC, que es como el servidor lo guarda.
+ */
+export function formatearMarcaMexico(marca: string | null | undefined): string {
+  if (!marca) return "—";
+  const conZona = /(Z|[+-]\d{2}:?\d{2})$/.test(marca) ? marca : `${marca}Z`;
+  const milisegundos = Date.parse(conZona);
+  if (Number.isNaN(milisegundos)) return "—";
+  const partes = Object.fromEntries(
+    FORMATO_MEXICO.formatToParts(milisegundos).map((p) => [p.type, p.value]),
+  );
+  return `${partes.day}/${partes.month}/${partes.year} ${partes.hour}:${partes.minute}`;
+}

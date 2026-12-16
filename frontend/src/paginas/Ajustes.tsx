@@ -1,10 +1,11 @@
-/** Apariencia, contraseña, verificación en dos pasos, etiquetas, umbrales de alerta, exportación y respaldo. */
+/** Apariencia, contraseña, verificación en dos pasos, etiquetas, umbrales de alerta, exportación, respaldo y apps conectadas. */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { descargar } from "../api/cliente";
 import { CLAVE_RESPALDO, etiquetasApi, respaldoApi, sistemaApi } from "../api/recursos";
+import { AppsConectadas } from "../componentes/AppsConectadas";
 import { AltaTotp } from "../componentes/comunes/AltaTotp";
 import {
   AvisoGuardado,
@@ -65,7 +66,7 @@ export default function Ajustes() {
     <>
       <EncabezadoPagina
         titulo="Ajustes"
-        descripcion="Apariencia, etiquetas, umbrales de alerta, cuentas de ahorro con su retención de ISR, exportación de movimientos, descarga y respaldo de tus datos, contraseña y verificación en dos pasos."
+        descripcion="Apariencia, etiquetas, umbrales de alerta, cuentas de ahorro con su retención de ISR, exportación de movimientos, descarga y respaldo de tus datos, apps conectadas, contraseña y verificación en dos pasos."
       />
       <div className="grid gap-5">
         {/* Primero, como en los Ajustes de macOS: es lo que se busca al entrar. */}
@@ -82,6 +83,7 @@ export default function Ajustes() {
           <SeccionMisDatos />
         </div>
         <SeccionRespaldo />
+        <AppsConectadas />
         <SeccionContrasena />
         <SeccionDosPasos />
         <SeccionDesbloqueo />

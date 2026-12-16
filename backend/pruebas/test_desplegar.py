@@ -33,6 +33,10 @@ NOMBRES = [
 ]
 
 
+def _nombres_esperados(entorno):
+    return NOMBRES if entorno == "produccion" else NOMBRES[:-1]
+
+
 @pytest.fixture(params=["ensayo", "produccion"])
 def entorno(request):
     return request.param
@@ -67,14 +71,15 @@ def _correr_que_falla_en(indice: int, llamados: list):
 
 
 def test_el_orden_de_los_pasos_es_fijo(raiz, entorno):
-    assert [p.nombre for p in desplegar.pasos(raiz, entorno)] == NOMBRES
+    assert [p.nombre for p in desplegar.pasos(raiz, entorno)] == _nombres_esperados(entorno)
 
 
 def test_npm_y_npx_se_invocan_con_el_nombre_de_windows(raiz, entorno):
     lista = desplegar.pasos(raiz, entorno)
     assert lista[1].comando[0] in ("npm", "npm.cmd")
     assert lista[7].comando[0] in ("npx", "npx.cmd")
-    assert lista[8].comando[0] in ("npx", "npx.cmd")
+    if entorno == "produccion":
+        assert lista[8].comando[0] in ("npx", "npx.cmd")
     assert lista[4].comando[-2:] == ["--mode", entorno]
 
 
@@ -93,7 +98,7 @@ def test_un_fallo_detiene_los_pasos_siguientes(raiz, entorno, capsys):
 def test_todo_en_verde_devuelve_cero(raiz, entorno):
     llamados: list = []
     assert desplegar.ejecutar(desplegar.pasos(raiz, entorno), correr=_correr_que_falla_en(0, llamados)) == 0
-    assert len(llamados) == 9
+    assert len(llamados) == len(_nombres_esperados(entorno))
 
 
 def test_sin_la_variable_de_migraciones_se_niega(raiz, entorno, variable, monkeypatch):
@@ -182,6 +187,16 @@ def test_ensayo_no_pide_candados_de_git(tmp_path, monkeypatch):
     assert desplegar.main(["--entorno", "ensayo"]) == 0
 
 
+def test_ensayo_no_publica_gastos_mcp_y_lo_dice(tmp_path, monkeypatch, capsys):
+    llamados: list = []
+    monkeypatch.setattr(desplegar, "RAIZ", _preparar(tmp_path, monkeypatch, "ensayo"))
+    monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, llamados))
+    assert desplegar.main(["--entorno", "ensayo"]) == 0
+    assert len(llamados) == 8
+    assert all("wrangler.produccion.jsonc" not in " ".join(c) for c in llamados)
+    assert "gastos-mcp solo se publica en producción" in capsys.readouterr().out
+
+
 def test_produccion_usa_su_archivo_de_wrangler_y_su_env():
     produccion = desplegar.ENTORNOS["produccion"]
     assert produccion.wrangler == "wrangler.produccion.jsonc"
@@ -195,9 +210,11 @@ def test_produccion_usa_su_archivo_de_wrangler_y_su_env():
 def test_gastos_mcp_se_prueba_despues_de_nube_y_se_despliega_despues_de_la_app(raiz, entorno):
     nombres = [p.nombre for p in desplegar.pasos(raiz, entorno)]
     assert nombres.index("Pruebas de nube-mcp") == nombres.index("Pruebas de nube") + 1
-    assert nombres.index("Despliegue de gastos-mcp") == nombres.index("Despliegue del Worker") + 1
+    if entorno == "produccion":
+        assert nombres.index("Despliegue de gastos-mcp") == nombres.index("Despliegue del Worker") + 1
 
 
+@pytest.mark.parametrize("entorno", ["produccion"])
 def test_gastos_mcp_se_despliega_con_su_wrangler_de_produccion(raiz, entorno):
     lista = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}
     paso = lista["Despliegue de gastos-mcp"]
@@ -287,6 +304,8 @@ def test_las_conexiones_del_shell_no_llegan_a_pasos_que_no_las_piden(raiz, entor
     entornos = _entornos_por_paso(raiz, entorno)
     for nombre in ("Pruebas del frontend", "Pruebas de nube", "Pruebas de nube-mcp", "Compilación del frontend",
                    "Encabezados de seguridad", "Despliegue del Worker", "Despliegue de gastos-mcp"):
+        if nombre not in entornos:
+            continue
         assert "FINANZAS_URL_MIGRACIONES" not in entornos[nombre], nombre
         assert "FINANZAS_URL_BASE_DATOS" not in entornos[nombre], nombre
     local = desplegar.ENTORNO_PRUEBAS_LOCAL

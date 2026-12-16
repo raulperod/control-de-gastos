@@ -13,6 +13,8 @@ Cada entorno pide ``frontend\.env.<entorno>.local`` (git lo ignora) con
 De ahí sale la única copia de la URL de Supabase: el despliegue la pasa al Worker con
 ``--var``. Cada entorno publica con su propio archivo de Wrangler.
 
+``gastos-mcp`` (``nube-mcp``) solo se publica con ``produccion``; ``ensayo`` no lo toca.
+
 ``produccion`` se niega, antes de construir o publicar nada, si hay cambios sin commit
 o si la rama no es ``nube`` ni ``master``.
 
@@ -56,6 +58,7 @@ class Entorno:
     variable_migraciones: str
     wrangler: str
     candados_de_git: bool = False
+    publica_mcp: bool = False
 
     @property
     def modo(self) -> str:
@@ -69,7 +72,8 @@ class Entorno:
 ENTORNOS = {
     "ensayo": Entorno("ensayo", "FINANZAS_URL_MIGRACIONES_ENSAYO", "wrangler.jsonc"),
     "produccion": Entorno(
-        "produccion", "FINANZAS_URL_MIGRACIONES_PRODUCCION", "wrangler.produccion.jsonc", candados_de_git=True
+        "produccion", "FINANZAS_URL_MIGRACIONES_PRODUCCION", "wrangler.produccion.jsonc", candados_de_git=True,
+        publica_mcp=True,
     ),
 }
 
@@ -155,7 +159,7 @@ def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
     python = str(python_backend) if python_backend.exists() else sys.executable
     backend, frontend, nube = raiz / "backend", raiz / "frontend", raiz / "nube"
     nube_mcp = raiz / "nube-mcp"
-    return [
+    lista = [
         Paso("Pruebas del backend", [python, "-m", "pytest", "-q"], backend, dict(ENTORNO_PRUEBAS_LOCAL)),
         Paso("Pruebas del frontend", [NPM, "run", "pruebas"], frontend),
         Paso("Pruebas de nube", [NPM, "run", "pruebas"], nube),
@@ -178,13 +182,13 @@ def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
             [NPX, "wrangler", "deploy", "-c", entorno.wrangler, "--var", f"FINANZAS_SUPABASE_URL:{url_supabase}"],
             nube,
         ),
-        # Va después de la app: el Worker de la app lo enlaza por Service Binding y el MCP llama a la app.
-        Paso(
-            "Despliegue de gastos-mcp",
-            [NPX, "wrangler", "deploy", "-c", "wrangler.produccion.jsonc"],
-            nube_mcp,
-        ),
     ]
+    if entorno.publica_mcp:
+        # Va después de la app: el Worker de la app lo enlaza por Service Binding y el MCP llama a la app.
+        lista.append(
+            Paso("Despliegue de gastos-mcp", [NPX, "wrangler", "deploy", "-c", "wrangler.produccion.jsonc"], nube_mcp)
+        )
+    return lista
 
 
 def entorno_base() -> dict[str, str]:
@@ -231,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     except ErrorDelScript as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+    if not ENTORNOS[nombre].publica_mcp:
+        print("Nota: gastos-mcp solo se publica en producción; este entorno no lo toca.")
     return ejecutar(lista, nombre_entorno=nombre)
 
 

@@ -960,7 +960,8 @@ El servidor MCP es un Worker aparte, `gastos-mcp`, en `https://mcp-gastos.raulpe
 `docs/superpowers/specs/2026-12-15-mcp-control-de-gastos-design.md`). No tiene contenedor: cada
 herramienta firma un token interno de 60 s y llama al Worker `control-gastos` por Service Binding.
 `scripts\desplegar.py` corre sus pruebas y lo publica **después** de la app, con
-`nube-mcp\wrangler.produccion.jsonc`.
+`nube-mcp\wrangler.produccion.jsonc`. Con `--entorno ensayo` no lo publica (no hay configuración
+de ensayo y se publicaría el de producción): imprime «gastos-mcp solo se publica en producción».
 
 Secretos y valores (ninguno va en el repositorio, el frontend ni el chat):
 

@@ -12,6 +12,27 @@ vea datos ajenos).
 
 ---
 
+## Así se ve
+
+Capturas con datos ficticios. Se regeneran con `npm run capturas` en `frontend`
+(ver [docs/desarrollo-local.md](docs/desarrollo-local.md#9-capturas-de-la-interfaz)).
+
+| Modo claro | Modo oscuro |
+|---|---|
+| ![Panel en modo claro: resumen del mes con ingresos, gastos y balance, dinero disponible por cuenta y qué pagar este mes](docs/capturas/panel-claro.png) | ![El mismo Panel en modo oscuro](docs/capturas/panel-oscuro.png) |
+| ![Gastos: lista del mes con fecha, descripción, etiqueta, método de pago y monto](docs/capturas/gastos.png) | ![Detalle de una tarjeta: pago para no generar intereses, uso de la línea, cortes por pagar y movimientos del corte en curso](docs/capturas/detalle-de-tarjeta.png) |
+| ![Meses sin intereses: saldo pendiente, compromiso mensual por venir y compras en curso con su avance](docs/capturas/meses-sin-intereses.png) | ![Presupuestos: avance del mes por etiqueta, con avisos de cerca del límite y excedido](docs/capturas/presupuestos.png) |
+| ![Cuentas: dinero disponible, rendimientos por registrar y saldo de cada cuenta](docs/capturas/cuentas.png) | ![Metas de ahorro: avance de cada meta y cuánto aportar al mes para llegar a tiempo](docs/capturas/metas.png) |
+
+<p align="center">
+  <img src="docs/capturas/panel-celular.png" width="300" alt="Panel en un celular: navegación arriba, resumen del mes y botón flotante de nuevo gasto">
+</p>
+
+Más pantallas en [docs/capturas](docs/capturas): créditos, fijos y nómina, proyección y
+ajustes.
+
+---
+
 ## Cómo se usa en línea
 
 - **No hay registro público.** Solo entra quien recibe una invitación por correo

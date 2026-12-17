@@ -225,3 +225,39 @@ puesta en producción.
 - Vite y el backend: `Ctrl+C` en sus terminales.
 - Supabase local: `npx supabase stop`. Los datos se conservan para la próxima vez;
   `npx supabase stop --no-backup` los borra.
+
+## 9. Capturas de la interfaz
+
+Las imágenes de `docs/capturas/` (las que muestra el README) salen de
+`frontend\scripts\capturas.ts`, que abre la app local con Playwright, entra con una
+cuenta ficticia y guarda una captura por pantalla: el Panel en claro, en oscuro y en
+celular (390×844), y Gastos, el detalle de una tarjeta, Meses sin intereses, Créditos,
+Cuentas, Presupuestos, Fijos y nómina, Metas, Proyección y Ajustes a 1440×900.
+
+Lo que necesita:
+
+- Supabase local, el backend y Vite en marcha (secciones 1 a 3).
+- Una persona ficticia invitada (sección 4) con contraseña, verificación en dos pasos
+  dada de alta (sección 4 bis) y datos ficticios sembrados (sección 7). La cuenta no debe
+  tener nada real: las capturas se publican en el repositorio.
+- El Chromium de Playwright (`npx playwright install chromium-headless-shell` desde
+  `frontend`, si no está ya en `%LOCALAPPDATA%\ms-playwright`).
+
+Desde `frontend`:
+
+```bat
+set FINANZAS_URL_CAPTURAS=http://127.0.0.1:5173
+set FINANZAS_CORREO_PRUEBA=capturas@pruebas.invalid
+set FINANZAS_CONTRASENA_PRUEBA=<contraseña de la cuenta ficticia>
+set FINANZAS_TOTP_PRUEBA=<clave en texto que mostró el alta de la verificación>
+npm run capturas
+```
+
+El script se niega si `FINANZAS_URL_CAPTURAS` no es `127.0.0.1` ni `localhost`. Genera él
+mismo el código de 6 dígitos a partir de la clave, fija el modo claro u oscuro como lo
+guarda Ajustes (`data-esquema` en `<html>`), espera a que no quede nada cargando y cambia
+el correo de la cuenta por `ana@pruebas.invalid` antes de cada captura. La contraseña y la
+clave van solo en variables de entorno: no se escriben en ningún archivo del repositorio.
+
+Revisa cada imagen antes de versionarla: datos ficticios, sin errores en pantalla y sin
+correos ni nombres reales.

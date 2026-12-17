@@ -1,11 +1,17 @@
 // Carga el escenario normal por la API del Worker. Se niega si la cuenta ya tiene gastos.
 import { pathToFileURL } from "node:url";
 import { escenarioNormal } from "./escenario.ts";
-import { iniciarSesion, leerEntornoDeEnsayo } from "./sesionDePrueba.ts";
+import { iniciarSesion, leerEntornoDeEnsayo, obtenedorDeCodigo } from "./sesionDePrueba.ts";
 
 async function main(): Promise<void> {
   const entorno = leerEntornoDeEnsayo();
-  const token = await iniciarSesion(entorno.urlSupabase, entorno.llavePublica, entorno.correo, entorno.contrasena);
+  const token = await iniciarSesion(
+    entorno.urlSupabase,
+    entorno.llavePublica,
+    entorno.correo,
+    entorno.contrasena,
+    obtenedorDeCodigo(entorno),
+  );
 
   const pedir = async (metodo: string, ruta: string, cuerpo?: unknown) => {
     const respuesta = await fetch(`${entorno.urlApp}${ruta}`, {

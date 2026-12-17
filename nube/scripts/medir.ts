@@ -1,6 +1,6 @@
 // Mide el Panel a través del Worker: primera petición (arranque en frío) y 50 en serie.
 import { pathToFileURL } from "node:url";
-import { iniciarSesion, leerEntornoDeEnsayo } from "./sesionDePrueba.ts";
+import { iniciarSesion, leerEntornoDeEnsayo, obtenedorDeCodigo } from "./sesionDePrueba.ts";
 
 const PETICIONES = 50;
 
@@ -56,7 +56,13 @@ export async function arrancarEnFrio(pedir: () => Promise<Intento>): Promise<Arr
 
 async function main(): Promise<void> {
   const entorno = leerEntornoDeEnsayo();
-  const token = await iniciarSesion(entorno.urlSupabase, entorno.llavePublica, entorno.correo, entorno.contrasena);
+  const token = await iniciarSesion(
+    entorno.urlSupabase,
+    entorno.llavePublica,
+    entorno.correo,
+    entorno.contrasena,
+    obtenedorDeCodigo(entorno),
+  );
 
   const pedirPanel = async (): Promise<Intento> => {
     const inicio = performance.now();

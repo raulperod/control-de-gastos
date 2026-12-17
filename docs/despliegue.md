@@ -81,10 +81,15 @@ El archivo no se versiona. Se crea a mano; `nube\.dev.vars.example` es la planti
    set VITE_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
    set FINANZAS_CORREO_PRUEBA=ensayo@pruebas.invalid
    set FINANZAS_CONTRASENA_PRUEBA=<la contraseña del usuario>
+   set FINANZAS_TOTP_PRUEBA=<clave en texto del alta de la verificación en dos pasos>
    cd nube
    node scripts\sembrar.ts
    node scripts\medir.ts
    ```
+
+   El backend exige la verificación en dos pasos, así que los scripts la completan: con
+   `FINANZAS_TOTP_PRUEBA` generan el código de 6 dígitos a partir de la clave; sin ella, lo
+   piden en la terminal (el de tu app autenticadora). La clave tampoco se imprime.
 
    `sembrar.ts` se niega a correr si la cuenta ya tiene gastos. Los límites del contenedor
    son los de `standard-1` (1/2 vCPU, 4 GiB), el tamaño de producción.

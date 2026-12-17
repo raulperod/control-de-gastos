@@ -1,7 +1,7 @@
 // Mide una escritura a través del Worker: registrar un gasto y borrarlo, 20 veces.
 import { pathToFileURL } from "node:url";
 import { desglosar, percentil } from "./medir.ts";
-import { iniciarSesion, leerEntornoDeEnsayo } from "./sesionDePrueba.ts";
+import { iniciarSesion, leerEntornoDeEnsayo, obtenedorDeCodigo } from "./sesionDePrueba.ts";
 
 const REPETICIONES = 20;
 export const DESCRIPCION_DE_MEDICION = "Supermercado Ejemplo (medición)";
@@ -19,7 +19,13 @@ export function gastoDeMedicion(fecha: string) {
 
 async function main(): Promise<void> {
   const entorno = leerEntornoDeEnsayo();
-  const token = await iniciarSesion(entorno.urlSupabase, entorno.llavePublica, entorno.correo, entorno.contrasena);
+  const token = await iniciarSesion(
+    entorno.urlSupabase,
+    entorno.llavePublica,
+    entorno.correo,
+    entorno.contrasena,
+    obtenedorDeCodigo(entorno),
+  );
   const encabezados = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   // El texto ISO del día local, sin pasar por `new Date("AAAA-MM-DD")`.
   const hoy = new Date().toLocaleDateString("en-CA");

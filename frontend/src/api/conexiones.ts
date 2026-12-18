@@ -9,8 +9,13 @@ import type {
 } from "../tipos";
 import { api } from "./cliente";
 
-/** La dirección que se pega en la app que se quiere conectar. */
-export const DIRECCION_MCP = "https://mcp-gastos.raulperod.com/mcp";
+/**
+ * La dirección que se pega en la app que se quiere conectar, o `null` si no se fijó. La pone
+ * scripts/desplegar.py al compilar para producción (`VITE_URL_MCP`); el dominio no se versiona.
+ */
+export function direccionMcp(): string | null {
+  return import.meta.env.VITE_URL_MCP?.trim() || null;
+}
 
 const solicitudes = (id: string) => `/conexiones/solicitudes/${encodeURIComponent(id)}`;
 

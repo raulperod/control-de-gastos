@@ -5,7 +5,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import usuario from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ErrorApi } from "../api/cliente";
 import type { ActividadMcp, Conexion } from "../tipos";
@@ -23,8 +23,9 @@ vi.mock("../api/conexiones", async (importarOriginal) => ({
   },
 }));
 
-import { DIRECCION_MCP } from "../api/conexiones";
 import { AppsConectadas } from "./AppsConectadas";
+
+const DIRECCION_MCP = "https://mcp-gastos.ejemplo.com/mcp";
 
 const CLAUDE: Conexion = {
   grant_id: "grant-1",
@@ -54,9 +55,15 @@ function abrir() {
   return { invalidar, cliente };
 }
 
+beforeEach(() => {
+  // La fija scripts/desplegar.py al compilar para producción.
+  vi.stubEnv("VITE_URL_MCP", DIRECCION_MCP);
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("Apps conectadas", () => {
@@ -189,8 +196,19 @@ describe("Apps conectadas", () => {
     abrir();
 
     await usuario.click(await screen.findByRole("button", { name: "Copiar dirección" }));
-    expect(escribirTexto).toHaveBeenCalledWith("https://mcp-gastos.raulperod.com/mcp");
+    expect(escribirTexto).toHaveBeenCalledWith(DIRECCION_MCP);
     expect(await screen.findByText("Dirección copiada")).toBeTruthy();
+  });
+
+  it("sin VITE_URL_MCP (desarrollo local) no muestra una dirección inventada ni el botón de copiar", async () => {
+    vi.stubEnv("VITE_URL_MCP", "");
+    lista.mockResolvedValue([]);
+    actividad.mockResolvedValue([]);
+    abrir();
+
+    expect(await screen.findByText(/La dirección del servidor MCP se fija al publicar/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copiar dirección" })).toBeNull();
+    expect(screen.queryByText(/https:\/\//)).toBeNull();
   });
 
   it("la actividad dice en español qué hizo cada app, en la tabla común con su título", async () => {

@@ -3,7 +3,7 @@
 import type { Env } from "./tipos";
 
 /**
- * `URL_MCP` sin barra final, por ejemplo `https://mcp-gastos.raulperod.com`. Es el emisor OAuth.
+ * `URL_MCP` sin barra final, por ejemplo `https://mcp-gastos.ejemplo.com`. Es el emisor OAuth.
  * Lanza si falta: sin ella no hay recurso al que atar los tokens.
  */
 export function emisor(env: Pick<Env, "URL_MCP">): string {

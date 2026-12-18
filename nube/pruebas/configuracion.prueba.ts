@@ -71,11 +71,21 @@ describe("wrangler.jsonc (ensayo)", () => {
 describe("wrangler.produccion.jsonc", () => {
   const produccion = leerConfiguracion("wrangler.produccion.jsonc");
 
-  it("producción no publica en workers.dev y usa un dominio propio", () => {
+  it("producción no publica en workers.dev y no versiona su dominio propio", () => {
     expect(produccion.name).toBe("control-gastos");
     expect(produccion.workers_dev).toBe(false);
-    expect(produccion.routes).toEqual([{ pattern: "gastos.raulperod.com", custom_domain: true }]);
+    // El repositorio es público: scripts/desplegar.py agrega `routes` desde frontend/.env.produccion.local.
+    expect(produccion.routes).toBeUndefined();
   });
+
+  it.each(["wrangler.produccion.jsonc", "../nube-mcp/wrangler.produccion.jsonc"])(
+    "%s no trae rutas ni direcciones https://",
+    (archivo) => {
+      const texto = readFileSync(resolve(raiz, archivo), "utf8");
+      expect(texto).not.toMatch(/"routes"\s*:/);
+      expect(texto).not.toMatch(/"https:\/\/[^"]*\.(com|mx|net|org|dev|app)\b/);
+    },
+  );
 
   it("enlaza el MCP de producción", () => {
     expect(produccion.services).toEqual([{ binding: "MCP", service: "gastos-mcp" }]);

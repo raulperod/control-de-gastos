@@ -13,6 +13,12 @@ Cada entorno pide ``frontend\.env.<entorno>.local`` (git lo ignora) con
 De ahí sale la única copia de la URL de Supabase: el despliegue la pasa al Worker con
 ``--var``. Cada entorno publica con su propio archivo de Wrangler.
 
+El dominio propio tampoco se versiona: ``produccion`` pide en ese mismo archivo
+``FINANZAS_DOMINIO_APP`` y ``FINANZAS_DOMINIO_MCP`` (nombres de host, p. ej.
+``gastos.ejemplo.com``). Con ellos escribe, junto a cada ``wrangler.produccion.jsonc``,
+un ``wrangler.produccion.generado.json`` (git lo ignora) con las rutas y las URLs; publica
+con él y lo borra al terminar, aunque falle. La compilación recibe ``VITE_URL_MCP``.
+
 ``gastos-mcp`` (``nube-mcp``) solo se publica con ``produccion``; ``ensayo`` no lo toca.
 
 ``produccion`` se niega, antes de construir o publicar nada, si hay cambios sin commit,
@@ -28,6 +34,7 @@ vacía tablas y no debe tocar otra base.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -39,6 +46,9 @@ from urllib.parse import urlparse
 
 RAIZ = Path(__file__).resolve().parent.parent
 VARIABLES_DE_VITE = ("VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY")
+VARIABLES_DE_DOMINIO = ("FINANZAS_DOMINIO_APP", "FINANZAS_DOMINIO_MCP")
+WRANGLER_GENERADO = "wrangler.produccion.generado.json"
+_NOMBRE_DE_HOST = re.compile(r"^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
 RAMAS_DE_PRODUCCION = ("nube", "master")
 ANFITRIONES_LOCALES = ("127.0.0.1", "localhost", "host.docker.internal")
 NPM = "npm.cmd" if os.name == "nt" else "npm"
@@ -62,6 +72,7 @@ class Entorno:
     wrangler: str
     candados_de_git: bool = False
     publica_mcp: bool = False
+    dominio_propio: bool = False
 
     @property
     def modo(self) -> str:
@@ -76,7 +87,7 @@ ENTORNOS = {
     "ensayo": Entorno("ensayo", "FINANZAS_URL_MIGRACIONES_ENSAYO", "wrangler.jsonc"),
     "produccion": Entorno(
         "produccion", "FINANZAS_URL_MIGRACIONES_PRODUCCION", "wrangler.produccion.jsonc", candados_de_git=True,
-        publica_mcp=True,
+        publica_mcp=True, dominio_propio=True,
     ),
 }
 
@@ -87,6 +98,14 @@ class Paso:
     comando: list[str]
     cwd: Path
     entorno_extra: dict[str, str] = field(default_factory=dict)
+    # Se escriben justo antes del comando y se borran al terminar, aunque falle.
+    archivos_temporales: dict[Path, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Dominios:
+    app: str
+    mcp: str
 
 
 def leer_url_migraciones(entorno: Entorno) -> str:
@@ -110,11 +129,12 @@ def leer_url_migraciones(entorno: Entorno) -> str:
     return url
 
 
-def leer_url_supabase(raiz: Path, entorno: Entorno) -> str:
+def leer_archivo_env(raiz: Path, entorno: Entorno) -> dict[str, str]:
     archivo = raiz / "frontend" / entorno.archivo_env
-    ruta = f"frontend/{entorno.archivo_env}"
     if not archivo.is_file():
-        raise ErrorDelScript(f"Falta {ruta} con VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.")
+        raise ErrorDelScript(
+            f"Falta frontend/{entorno.archivo_env} con VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY."
+        )
     valores: dict[str, str] = {}
     for linea in archivo.read_text(encoding="utf-8").splitlines():
         linea = linea.strip()
@@ -122,11 +142,37 @@ def leer_url_supabase(raiz: Path, entorno: Entorno) -> str:
             continue
         clave, _, valor = linea.partition("=")
         valores[clave.strip()] = valor.strip().strip("\"'")
+    return valores
+
+
+def leer_url_supabase(raiz: Path, entorno: Entorno) -> str:
+    valores = leer_archivo_env(raiz, entorno)
     # Vite completa lo que falte con frontend/.env.local, que trae la llave de desarrollo local.
     faltan = [clave for clave in VARIABLES_DE_VITE if not valores.get(clave)]
     if faltan:
-        raise ErrorDelScript(f"{ruta} no define {' ni '.join(faltan)}.")
+        raise ErrorDelScript(f"frontend/{entorno.archivo_env} no define {' ni '.join(faltan)}.")
     return valores["VITE_SUPABASE_URL"].rstrip("/")
+
+
+def leer_dominios(raiz: Path, entorno: Entorno) -> Dominios | None:
+    """El dominio propio de la app y el del MCP: viven fuera del repositorio, que es público."""
+    if not entorno.dominio_propio:
+        return None
+    valores = leer_archivo_env(raiz, entorno)
+    ruta = f"frontend/{entorno.archivo_env}"
+    faltan = [clave for clave in VARIABLES_DE_DOMINIO if not valores.get(clave)]
+    if faltan:
+        raise ErrorDelScript(f"{ruta} no define {' ni '.join(faltan)} (p. ej. gastos.ejemplo.com).")
+    for clave in VARIABLES_DE_DOMINIO:
+        if not _NOMBRE_DE_HOST.fullmatch(valores[clave]):
+            raise ErrorDelScript(
+                f"{clave} en {ruta} debe ser solo un nombre de host en minúsculas, "
+                "sin https://, sin barra y sin puerto (p. ej. gastos.ejemplo.com)."
+            )
+    dominios = Dominios(valores["FINANZAS_DOMINIO_APP"], valores["FINANZAS_DOMINIO_MCP"])
+    if dominios.app == dominios.mcp:
+        raise ErrorDelScript(f"FINANZAS_DOMINIO_APP y FINANZAS_DOMINIO_MCP no pueden ser el mismo en {ruta}.")
+    return dominios
 
 
 def salida_de_git(raiz: Path, *argumentos: str) -> str:
@@ -205,20 +251,39 @@ def comprobar_configuracion_mcp(entorno: Entorno, raiz: Path) -> None:
         )
 
 
+def wrangler_con_dominio(versionado: Path, dominio: str, variables: dict[str, str] | None = None) -> str:
+    """El Wrangler versionado, sin comentarios, con la ruta del dominio propio y las variables dadas."""
+    try:
+        configuracion = json.loads(sin_comentarios(versionado.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        raise ErrorDelScript(f"No se pudo leer {versionado.parent.name}/{versionado.name} como JSON.") from None
+    configuracion["routes"] = [{"pattern": dominio, "custom_domain": True}]
+    if variables:
+        configuracion["vars"] = {**configuracion.get("vars", {}), **variables}
+    return json.dumps(configuracion, ensure_ascii=False, indent=2) + "\n"
+
+
 def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
     entorno = ENTORNOS[nombre_entorno]
     url_migraciones = leer_url_migraciones(entorno)
     url_supabase = leer_url_supabase(raiz, entorno)
+    dominios = leer_dominios(raiz, entorno)
     python_backend = raiz / "backend" / ".venv" / "Scripts" / "python.exe"
     python = str(python_backend) if python_backend.exists() else sys.executable
     backend, frontend, nube = raiz / "backend", raiz / "frontend", raiz / "nube"
     nube_mcp = raiz / "nube-mcp"
+    compilacion: dict[str, str] = {}
+    wrangler_app, temporales_app = entorno.wrangler, {}
+    if dominios is not None:
+        compilacion["VITE_URL_MCP"] = f"https://{dominios.mcp}/mcp"
+        wrangler_app = WRANGLER_GENERADO
+        temporales_app = {nube / WRANGLER_GENERADO: wrangler_con_dominio(nube / entorno.wrangler, dominios.app)}
     lista = [
         Paso("Pruebas del backend", [python, "-m", "pytest", "-q"], backend, dict(ENTORNO_PRUEBAS_LOCAL)),
         Paso("Pruebas del frontend", [NPM, "run", "pruebas"], frontend),
         Paso("Pruebas de nube", [NPM, "run", "pruebas"], nube),
         Paso("Pruebas de nube-mcp", [NPM, "run", "pruebas"], nube_mcp),
-        Paso("Compilación del frontend", [NPM, "run", "build", "--", "--mode", entorno.modo], frontend),
+        Paso("Compilación del frontend", [NPM, "run", "build", "--", "--mode", entorno.modo], frontend, compilacion),
         Paso(
             "Encabezados de seguridad",
             ["node", "scripts/escribirEncabezados.ts"],
@@ -233,14 +298,24 @@ def pasos(raiz: Path, nombre_entorno: str) -> list[Paso]:
         ),
         Paso(
             "Despliegue del Worker",
-            [NPX, "wrangler", "deploy", "-c", entorno.wrangler, "--var", f"FINANZAS_SUPABASE_URL:{url_supabase}"],
+            [NPX, "wrangler", "deploy", "-c", wrangler_app, "--var", f"FINANZAS_SUPABASE_URL:{url_supabase}"],
             nube,
+            archivos_temporales=temporales_app,
         ),
     ]
     if entorno.publica_mcp:
+        if dominios is None:
+            raise ErrorDelScript("gastos-mcp solo se publica con dominio propio.")
+        variables = {"URL_APP": f"https://{dominios.app}", "URL_MCP": f"https://{dominios.mcp}"}
+        generado = wrangler_con_dominio(nube_mcp / "wrangler.produccion.jsonc", dominios.mcp, variables)
         # Va después de la app: el Worker de la app lo enlaza por Service Binding y el MCP llama a la app.
         lista.append(
-            Paso("Despliegue de gastos-mcp", [NPX, "wrangler", "deploy", "-c", "wrangler.produccion.jsonc"], nube_mcp)
+            Paso(
+                "Despliegue de gastos-mcp",
+                [NPX, "wrangler", "deploy", "-c", WRANGLER_GENERADO],
+                nube_mcp,
+                archivos_temporales={nube_mcp / WRANGLER_GENERADO: generado},
+            )
         )
     return lista
 
@@ -268,10 +343,15 @@ def ejecutar(lista: list[Paso], correr: Callable | None = None, nombre_entorno: 
     for numero, paso in enumerate(lista, start=1):
         print(f"[{numero}/{len(lista)}] {paso.nombre}...")
         try:
+            for ruta, contenido in paso.archivos_temporales.items():
+                ruta.write_text(contenido, encoding="utf-8")
             resultado = correr(paso.comando, cwd=paso.cwd, env={**entorno_base(), **paso.entorno_extra})
         except OSError:
             print(f"Falló el paso {numero} ({paso.nombre}): no se pudo ejecutar «{paso.comando[0]}».")
             return 1
+        finally:
+            for ruta in paso.archivos_temporales:
+                ruta.unlink(missing_ok=True)
         if resultado.returncode != 0:
             print(f"Falló el paso {numero} ({paso.nombre}). No se ejecutaron los pasos siguientes.")
             return resultado.returncode or 1

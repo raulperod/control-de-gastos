@@ -8,8 +8,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "workers_dev": false,
   "preview_urls": false,
-  // Dominio propio, fuera de Cloudflare Access: lo llaman las apps de IA desde internet.
-  "routes": [{ "pattern": "mcp-gastos.raulperod.com", "custom_domain": true }],
+  // Dominio propio, fuera de Cloudflare Access: lo llaman las apps de IA desde internet. No va
+  // aquí (el repositorio es público): scripts/desplegar.py agrega `routes`, URL_APP y URL_MCP
+  // desde frontend/.env.produccion.local (FINANZAS_DOMINIO_APP y FINANZAS_DOMINIO_MCP).
   // Regla 8 de CLAUDE.md: sin contenedor, CPU acotada y sin registros en Cloudflare.
   "limits": { "cpu_ms": 50 },
   "observability": { "enabled": false },
@@ -36,9 +37,9 @@
   // Nunca van en este archivo.
   "vars": {
     // La app: ahí está la pantalla de consentimiento `/conectar`.
-    "URL_APP": "https://gastos.raulperod.com",
+    "URL_APP": "",
     // Dirección pública de este Worker, sin barra final. De ella salen el emisor OAuth y el
     // recurso de los tokens (`<URL_MCP>/mcp`).
-    "URL_MCP": "https://mcp-gastos.raulperod.com"
+    "URL_MCP": ""
   }
 }

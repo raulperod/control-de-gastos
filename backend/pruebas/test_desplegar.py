@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,6 +21,9 @@ _especificacion.loader.exec_module(desplegar)
 CONTRASENA = "clave-ficticia-9876"
 URL_ENSAYO = f"postgresql://postgres:{CONTRASENA}@db.ejemplo-ficticio.supabase.co:5432/postgres"
 URL_SUPABASE = "https://ejemplo-ficticio.supabase.co"
+DOMINIO_APP = "gastos.ejemplo-ficticio.com"
+DOMINIO_MCP = "mcp-gastos.ejemplo-ficticio.com"
+LINEAS_DE_DOMINIO = f"FINANZAS_DOMINIO_APP={DOMINIO_APP}\nFINANZAS_DOMINIO_MCP={DOMINIO_MCP}\n"
 NOMBRES = [
     "Pruebas del backend",
     "Pruebas del frontend",
@@ -52,11 +56,12 @@ def _escribir_wrangler(raiz: Path, *, id_kv: str = "0123456789abcdef0123456789ab
     (raiz / "nube").mkdir(exist_ok=True)
     (raiz / "nube-mcp" / "wrangler.produccion.jsonc").write_text(
         '{\n  // Antes del primer despliegue el dueño pega aquí su id.\n'
-        f'  "kv_namespaces": [{{ "binding": "OAUTH_KV", "id": "{id_kv}" }}]\n}}\n',
+        f'  "kv_namespaces": [{{ "binding": "OAUTH_KV", "id": "{id_kv}" }}],\n'
+        '  "vars": { "URL_APP": "", "URL_MCP": "" }\n}\n',
         encoding="utf-8",
     )
     (raiz / "nube" / "wrangler.produccion.jsonc").write_text(
-        '{\n  "vars": {\n    "FINANZAS_SUPABASE_URL": "",\n'
+        '{\n  "name": "control-gastos",\n  "vars": {\n    "FINANZAS_SUPABASE_URL": "",\n'
         '    // JWK pública Ed25519 del servidor MCP.\n'
         f'    "FINANZAS_LLAVE_PUBLICA_MCP": "{llave}"\n  }}\n}}\n',
         encoding="utf-8",
@@ -76,7 +81,8 @@ def variable(entorno):
 def _preparar(tmp_path, monkeypatch, nombre):
     (tmp_path / "frontend").mkdir()
     (tmp_path / "frontend" / f".env.{nombre}.local").write_text(
-        f"# comentario\n\nVITE_SUPABASE_URL={URL_SUPABASE}\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n",
+        f"# comentario\n\nVITE_SUPABASE_URL={URL_SUPABASE}\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n"
+        + LINEAS_DE_DOMINIO,
         encoding="utf-8",
     )
     monkeypatch.setenv(desplegar.ENTORNOS[nombre].variable_migraciones, URL_ENSAYO)
@@ -250,14 +256,15 @@ def test_gastos_mcp_se_despliega_con_su_wrangler_de_produccion(raiz, entorno):
     lista = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}
     paso = lista["Despliegue de gastos-mcp"]
     assert paso.cwd == raiz / "nube-mcp"
-    assert paso.comando[1:] == ["wrangler", "deploy", "-c", "wrangler.produccion.jsonc"]
+    assert paso.comando[1:] == ["wrangler", "deploy", "-c", desplegar.WRANGLER_GENERADO]
     assert lista["Pruebas de nube-mcp"].cwd == raiz / "nube-mcp"
     assert lista["Pruebas de nube-mcp"].comando[1:] == ["run", "pruebas"]
 
 
 def test_el_despliegue_usa_el_wrangler_del_entorno(raiz, entorno):
     comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
-    assert comando[comando.index("-c") + 1] == desplegar.ENTORNOS[entorno].wrangler
+    esperado = desplegar.WRANGLER_GENERADO if entorno == "produccion" else desplegar.ENTORNOS[entorno].wrangler
+    assert comando[comando.index("-c") + 1] == esperado
 
 
 def test_una_variable_de_migraciones_ajena_no_sirve(raiz, entorno, monkeypatch):
@@ -324,7 +331,8 @@ def test_el_despliegue_pasa_la_url_de_supabase_del_archivo(raiz, entorno):
 
 def test_la_url_de_supabase_se_normaliza_sin_diagonal_final(raiz, entorno):
     (raiz / "frontend" / f".env.{entorno}.local").write_text(
-        f"VITE_SUPABASE_URL={URL_SUPABASE}//\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n", encoding="utf-8"
+        f"VITE_SUPABASE_URL={URL_SUPABASE}//\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n" + LINEAS_DE_DOMINIO,
+        encoding="utf-8",
     )
     comando = {p.nombre: p for p in desplegar.pasos(raiz, entorno)}["Despliegue del Worker"].comando
     assert comando[comando.index("--var") + 1] == f"FINANZAS_SUPABASE_URL:{URL_SUPABASE}"
@@ -450,3 +458,159 @@ def test_ensayo_no_revisa_la_configuracion_de_produccion(tmp_path, monkeypatch):
     _escribir_wrangler(tmp_path, id_kv="PENDIENTE", llave="")
     monkeypatch.setattr(desplegar.subprocess, "run", _correr_que_falla_en(0, []))
     assert desplegar.main(["--entorno", "ensayo"]) == 0
+
+
+# --- El dominio propio vive en frontend/.env.produccion.local, no en el repositorio ---
+
+
+def _escribir_env(raiz: Path, nombre: str, extra: str) -> None:
+    (raiz / "frontend" / f".env.{nombre}.local").write_text(
+        f"VITE_SUPABASE_URL={URL_SUPABASE}\nVITE_SUPABASE_PUBLISHABLE_KEY=llave\n{extra}", encoding="utf-8"
+    )
+
+
+def _por_nombre(raiz, entorno) -> dict:
+    return {p.nombre: p for p in desplegar.pasos(raiz, entorno)}
+
+
+@pytest.mark.parametrize("faltante", ["FINANZAS_DOMINIO_APP", "FINANZAS_DOMINIO_MCP"])
+@pytest.mark.parametrize("forma", ["ausente", "vacia"])
+def test_produccion_exige_los_dos_dominios(tmp_path, monkeypatch, faltante, forma):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    otra = {"FINANZAS_DOMINIO_APP": DOMINIO_APP, "FINANZAS_DOMINIO_MCP": DOMINIO_MCP}
+    del otra[faltante]
+    extra = "".join(f"{c}={v}\n" for c, v in otra.items()) + (f"{faltante}=\n" if forma == "vacia" else "")
+    _escribir_env(raiz, "produccion", extra)
+    with pytest.raises(desplegar.ErrorDelScript) as error:
+        desplegar.pasos(raiz, "produccion")
+    assert faltante in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "dominio",
+    [
+        "https://gastos.ejemplo-ficticio.com",
+        "gastos.ejemplo-ficticio.com/",
+        "gastos.ejemplo-ficticio.com:443",
+        "Gastos.Ejemplo-Ficticio.com",
+        "gastos",
+        "gastos..ejemplo.com",
+        "-gastos.ejemplo.com",
+        "gastos ejemplo.com",
+    ],
+)
+def test_un_dominio_que_no_es_nombre_de_host_se_rechaza(tmp_path, monkeypatch, dominio):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    _escribir_env(raiz, "produccion", f"FINANZAS_DOMINIO_APP={dominio}\nFINANZAS_DOMINIO_MCP={DOMINIO_MCP}\n")
+    with pytest.raises(desplegar.ErrorDelScript) as error:
+        desplegar.pasos(raiz, "produccion")
+    assert "FINANZAS_DOMINIO_APP" in str(error.value)
+
+
+def test_los_dos_dominios_deben_ser_distintos(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    _escribir_env(raiz, "produccion", f"FINANZAS_DOMINIO_APP={DOMINIO_APP}\nFINANZAS_DOMINIO_MCP={DOMINIO_APP}\n")
+    with pytest.raises(desplegar.ErrorDelScript):
+        desplegar.pasos(raiz, "produccion")
+
+
+def test_ensayo_no_pide_dominios_ni_genera_archivos(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "ensayo")
+    _escribir_env(raiz, "ensayo", "")
+    lista = desplegar.pasos(raiz, "ensayo")
+    assert all(not p.archivos_temporales for p in lista)
+    assert "VITE_URL_MCP" not in {p.nombre: p for p in lista}["Compilación del frontend"].entorno_extra
+
+
+def _generado(paso) -> tuple[Path, dict]:
+    [(ruta, texto)] = paso.archivos_temporales.items()
+    return ruta, json.loads(texto)
+
+
+def test_el_worker_de_produccion_se_publica_con_las_rutas_de_su_dominio(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    paso = _por_nombre(raiz, "produccion")["Despliegue del Worker"]
+    ruta, configuracion = _generado(paso)
+    # Junto al versionado: `main`, `assets` e `image` son relativos a la carpeta del archivo.
+    assert ruta == raiz / "nube" / desplegar.WRANGLER_GENERADO
+    assert paso.cwd == raiz / "nube"
+    assert paso.comando[paso.comando.index("-c") + 1] == desplegar.WRANGLER_GENERADO
+    assert configuracion["routes"] == [{"pattern": DOMINIO_APP, "custom_domain": True}]
+    assert configuracion["name"] == "control-gastos"
+    assert configuracion["vars"]["FINANZAS_LLAVE_PUBLICA_MCP"] == json.loads(f'"{LLAVE_PUBLICA_FICTICIA}"')
+
+
+def test_gastos_mcp_se_publica_con_su_dominio_y_las_urls(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    paso = _por_nombre(raiz, "produccion")["Despliegue de gastos-mcp"]
+    ruta, configuracion = _generado(paso)
+    assert ruta == raiz / "nube-mcp" / desplegar.WRANGLER_GENERADO
+    assert configuracion["routes"] == [{"pattern": DOMINIO_MCP, "custom_domain": True}]
+    assert configuracion["vars"] == {"URL_APP": f"https://{DOMINIO_APP}", "URL_MCP": f"https://{DOMINIO_MCP}"}
+    assert configuracion["kv_namespaces"][0]["binding"] == "OAUTH_KV"
+
+
+def test_la_compilacion_de_produccion_recibe_la_direccion_del_mcp(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    paso = _por_nombre(raiz, "produccion")["Compilación del frontend"]
+    assert paso.entorno_extra == {"VITE_URL_MCP": f"https://{DOMINIO_MCP}/mcp"}
+    entornos = _entornos_por_paso(raiz, "produccion")
+    assert entornos["Compilación del frontend"]["VITE_URL_MCP"] == f"https://{DOMINIO_MCP}/mcp"
+
+
+def _correr_que_mira(raiz, vistos: list, codigo: int = 0, excepcion: Exception | None = None):
+    def correr(comando, *, cwd, **_):
+        if "-c" in comando:
+            archivo = Path(cwd) / comando[comando.index("-c") + 1]
+            vistos.append((archivo, archivo.is_file() and json.loads(archivo.read_text(encoding="utf-8"))))
+            if excepcion is not None:
+                raise excepcion
+            return SimpleNamespace(returncode=codigo)
+        return SimpleNamespace(returncode=0)
+
+    return correr
+
+
+def test_el_archivo_generado_existe_durante_el_despliegue_y_se_borra_al_terminar(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    vistos: list = []
+    assert desplegar.ejecutar(desplegar.pasos(raiz, "produccion"), correr=_correr_que_mira(raiz, vistos)) == 0
+    assert [archivo for archivo, _ in vistos] == [
+        raiz / "nube" / desplegar.WRANGLER_GENERADO,
+        raiz / "nube-mcp" / desplegar.WRANGLER_GENERADO,
+    ]
+    assert all(configuracion and "routes" in configuracion for _, configuracion in vistos)
+    assert not (raiz / "nube" / desplegar.WRANGLER_GENERADO).exists()
+    assert not (raiz / "nube-mcp" / desplegar.WRANGLER_GENERADO).exists()
+
+
+def test_el_archivo_generado_se_borra_aunque_falle_el_despliegue(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    vistos: list = []
+    assert desplegar.ejecutar(desplegar.pasos(raiz, "produccion"), correr=_correr_que_mira(raiz, vistos, 1)) != 0
+    assert len(vistos) == 1 and vistos[0][1]
+    assert not (raiz / "nube" / desplegar.WRANGLER_GENERADO).exists()
+
+
+def test_el_archivo_generado_se_borra_si_wrangler_no_arranca(tmp_path, monkeypatch):
+    raiz = _preparar(tmp_path, monkeypatch, "produccion")
+    vistos: list = []
+    correr = _correr_que_mira(raiz, vistos, excepcion=OSError("sin npx"))
+    assert desplegar.ejecutar(desplegar.pasos(raiz, "produccion"), correr=correr) != 0
+    assert not (raiz / "nube" / desplegar.WRANGLER_GENERADO).exists()
+
+
+def test_el_archivo_generado_lo_ignora_git():
+    for carpeta in ("nube", "nube-mcp"):
+        lineas = (RAIZ / carpeta / ".gitignore").read_text(encoding="utf-8").splitlines()
+        assert desplegar.WRANGLER_GENERADO in lineas, carpeta
+
+
+@pytest.mark.parametrize("carpeta", ["nube", "nube-mcp"])
+def test_el_wrangler_versionado_no_trae_dominio(carpeta):
+    texto = desplegar.sin_comentarios((RAIZ / carpeta / "wrangler.produccion.jsonc").read_text(encoding="utf-8"))
+    configuracion = json.loads(texto)
+    assert "routes" not in configuracion
+    assert configuracion["workers_dev"] is False
+    if carpeta == "nube-mcp":
+        assert configuracion["vars"] == {"URL_APP": "", "URL_MCP": ""}

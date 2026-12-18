@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { ErrorApi } from "../api/cliente";
-import { conexionesApi, DIRECCION_MCP } from "../api/conexiones";
+import { conexionesApi, direccionMcp } from "../api/conexiones";
 import type { ActividadMcp, Conexion, PermisoConexion } from "../tipos";
 import { fraseDeActividad, TITULO_PERMISO } from "../utilidades/conexiones";
 import { formatearMarcaMexico } from "../utilidades/fechas";
@@ -205,13 +205,15 @@ function QueHizo({ fila }: { fila: ActividadMcp }) {
 }
 
 function ConectarUnaApp() {
+  const direccion = direccionMcp();
   const [copiada, setCopiada] = useTemporal<true>(3000);
   const [errorAlCopiar, setErrorAlCopiar] = useState(false);
 
   async function copiar() {
+    if (!direccion) return;
     setErrorAlCopiar(false);
     try {
-      await navigator.clipboard.writeText(DIRECCION_MCP);
+      await navigator.clipboard.writeText(direccion);
       setCopiada(true);
     } catch {
       setErrorAlCopiar(true);
@@ -227,12 +229,19 @@ function ConectarUnaApp() {
           con el código de tu app autenticadora.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <code className="cifra min-w-0 break-all rounded-lg bg-control px-3 py-2 text-sm">
-          {DIRECCION_MCP}
-        </code>
-        <Boton onClick={() => void copiar()}>Copiar dirección</Boton>
-      </div>
+      {direccion ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <code className="cifra min-w-0 break-all rounded-lg bg-control px-3 py-2 text-sm">
+            {direccion}
+          </code>
+          <Boton onClick={() => void copiar()}>Copiar dirección</Boton>
+        </div>
+      ) : (
+        <p className="rounded-lg bg-control px-3 py-2 text-sm text-suave">
+          La dirección del servidor MCP se fija al publicar la app con su dominio propio. En esta
+          copia local no hay una que copiar.
+        </p>
+      )}
       <AvisoGuardado mensaje={copiada ? "Dirección copiada" : null} />
       {errorAlCopiar && (
         <p role="alert" className="text-sm text-negativo">

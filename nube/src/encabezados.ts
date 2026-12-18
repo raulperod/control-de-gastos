@@ -3,7 +3,7 @@ const ENCABEZADOS_FIJOS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   // Un año: tras la primera visita el navegador ya no intenta http://, ni siquiera
   // para redirigir. Sin `includeSubDomains` ni `preload`, que alcanzarían a otros
-  // sitios de raulperod.com. Por http:// (en local) el navegador lo ignora.
+  // sitios del dominio propio. Por http:// (en local) el navegador lo ignora.
   "Strict-Transport-Security": "max-age=31536000",
 } as const;
 

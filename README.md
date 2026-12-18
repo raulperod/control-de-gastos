@@ -302,4 +302,4 @@ mira los registros de envío en Resend y la configuración de SMTP en Supabase
 
 ## Licencia
 
-[Apache 2.0](LICENSE). Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
+[MIT](LICENSE). Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).

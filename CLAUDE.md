@@ -9,7 +9,9 @@ Aplicación web **en línea, para varias personas**, cada una con sus finanzas s
 Un Worker de Cloudflare sirve el frontend (React + TypeScript compilado) y deja pasar
 `/api/*` al backend FastAPI, que corre en un contenedor de Cloudflare Containers.
 Identidad y datos viven en Supabase: Auth con altas solo por invitación y Postgres con
-RLS. Producción está en `https://gastos.raulperod.com`. Se publica con
+RLS. Producción vive en un dominio propio, que se fija en `frontend/.env.produccion.local`
+(`FINANZAS_DOMINIO_APP` y `FINANZAS_DOMINIO_MCP`; git lo ignora) y nunca se escribe en un
+archivo versionado: el repositorio es público. Se publica con
 `scripts/desplegar.py`; los pasos y la operación están en `docs/despliegue.md`, y el
 desarrollo en tu equipo en `docs/desarrollo-local.md`.
 

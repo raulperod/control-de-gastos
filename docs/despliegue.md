@@ -171,8 +171,22 @@ archivo de entorno de Vite y su archivo de Wrangler:
 | Variable de migraciones | `FINANZAS_URL_MIGRACIONES_ENSAYO` | `FINANZAS_URL_MIGRACIONES_PRODUCCION` |
 | Archivo de entorno | `frontend\.env.ensayo.local` | `frontend\.env.produccion.local` |
 | Modo de Vite | `ensayo` | `produccion` |
-| Wrangler (`-c`) | `nube\wrangler.jsonc` | `nube\wrangler.produccion.jsonc` |
-| Dirección | `workers.dev` | `gastos.raulperod.com` (dominio propio, sin `workers.dev`) |
+| Wrangler (`-c`) | `nube\wrangler.jsonc` | `nube\wrangler.produccion.generado.json`, hecho de `nube\wrangler.produccion.jsonc` |
+| Dirección | `workers.dev` | `FINANZAS_DOMINIO_APP` (dominio propio, sin `workers.dev`) |
+
+El repositorio es público, así que el dominio propio no está en ningún archivo versionado: vive en
+`frontend\.env.produccion.local`, con las llaves de Supabase:
+
+| Clave | Ejemplo | Para qué |
+|---|---|---|
+| `FINANZAS_DOMINIO_APP` | `gastos.ejemplo.com` | Ruta (`custom_domain`) del Worker `control-gastos` y `URL_APP` de `gastos-mcp` |
+| `FINANZAS_DOMINIO_MCP` | `mcp-gastos.ejemplo.com` | Ruta de `gastos-mcp`, su `URL_MCP` y `VITE_URL_MCP` (`https://<dominio>/mcp`), la dirección que muestra «Apps conectadas» |
+
+Van sin `https://`, sin barra, sin puerto y en minúsculas; el script se niega si falta una, si no
+es un nombre de host o si las dos son iguales. Con ellas escribe, junto a cada
+`wrangler.produccion.jsonc` de `nube` y `nube-mcp`, un `wrangler.produccion.generado.json` (git lo
+ignora) con `routes` y, en `nube-mcp`, `URL_APP` y `URL_MCP`; publica con `-c` ese archivo y lo
+borra al terminar, aunque falle. El ensayo no las pide.
 
 ```bat
 set FINANZAS_URL_MIGRACIONES_PRODUCCION=<conexión de migraciones del proyecto de producción>
@@ -388,7 +402,8 @@ El contenedor cobra mientras exista. Borra el Worker **y** el contenedor:
 
 ## Puesta en producción
 
-Lista de pasos para quien monta la aplicación en `https://gastos.raulperod.com`. Se hace
+Lista de pasos para quien monta la aplicación en su dominio propio (en esta guía,
+`https://gastos.ejemplo.com`; el real va en `FINANZAS_DOMINIO_APP`). Se hace
 una vez; los pasos dependen unos de otros, así que síguelos en orden. Cada paso dice
 dónde se hace y cómo comprobar que quedó. Todo lo que lleva `<entre ángulos>` lo sustituyes
 tú. Los valores reales (contraseñas, cadenas de conexión, llaves) los escribes **solo** en
@@ -425,7 +440,7 @@ sido unos 36 ms). En `nube\wrangler.produccion.jsonc` el contenedor queda restri
    ya están ignorados. La rama debe ser `nube` o `master`.
 
 2. **Cuentas.** Necesitas: Cloudflare con **Workers Paid** activo (paso 1 de «Pasos del
-   dueño, en orden», arriba) y el dominio `raulperod.com` administrado en esa cuenta;
+   dueño, en orden», arriba) y tu dominio (en esta guía, `ejemplo.com`) administrado en esa cuenta;
    Supabase; y Resend.
 
 ### B. Proyecto de Supabase
@@ -457,9 +472,10 @@ sido unos 36 ms). En `nube\wrangler.produccion.jsonc` el contenedor queda restri
    La respuesta debe contener `"alg":"ES256"`.
 
 7. **Direcciones de la interfaz.** **Authentication > URL Configuration**:
-   - **Site URL**: `https://gastos.raulperod.com`. A esta dirección llegan las
-     invitaciones enviadas desde el panel.
-   - **Redirect URLs**: `https://gastos.raulperod.com/definir-contrasena`. Si vas a
+   - **Site URL**: `https://<FINANZAS_DOMINIO_APP>` (en esta guía,
+     `https://gastos.ejemplo.com`). A esta dirección llegan las invitaciones enviadas desde el
+     panel, y de ella toman las plantillas de correo el logotipo (`{{ .SiteURL }}`).
+   - **Redirect URLs**: `https://<FINANZAS_DOMINIO_APP>/definir-contrasena`. Si vas a
      probar también el despliegue de ensayo contra este proyecto, agrega
      `https://control-gastos-ensayo.<subdominio>.workers.dev/definir-contrasena`.
 
@@ -478,7 +494,7 @@ y su correo de fábrica solo envía a miembros del equipo del proyecto. Por eso 
 antes que las plantillas.
 
 8. **Cuenta y dominio en Resend.** En resend.com crea la cuenta y, en **Domains**, agrega
-   `<dominio>` (`raulperod.com`), región `us-east-1` (la de Resend, independiente de la base), Return-Path `send` y **sin**
+   `<dominio>` (en esta guía, `ejemplo.com`), región `us-east-1` (la de Resend, independiente de la base), Return-Path `send` y **sin**
    rastreo de clics ni de aperturas: el rastreo de clics reescribe los enlaces de un
    solo uso de Supabase. Resend ofrece autorizar los registros en Cloudflare de una vez
    (dos CNAME, `send` y `rsend`, y el TXT `resend._domainkey`, todos en solo DNS).
@@ -520,8 +536,8 @@ antes que las plantillas.
     Las plantillas dicen que el enlace vence en una hora: en **Authentication >
     Sign In / Providers > Email**, **Email OTP Expiration** debe quedar en `3600`.
 
-    El logotipo de los correos es `https://gastos.raulperod.com/marca-correo.png`
-    (sale de `frontend\public`): pega las plantillas después de publicar, o el correo
+    El logotipo de los correos es `{{ .SiteURL }}/marca-correo.png`: el Site URL del paso 7
+    más `/marca-correo.png`, que sale de `frontend\public`: pega las plantillas después de publicar, o el correo
     llegará con la imagen rota. Si cambias una plantilla en el repositorio, vuelve a
     pegarla aquí; Supabase no la lee del repositorio.
 
@@ -610,13 +626,17 @@ antes que las plantillas.
 
 ### E. Cloudflare
 
-16. **Llaves de la interfaz.** Crea `frontend\.env.produccion.local` (git lo ignora) con
-    dos líneas:
+16. **Llaves de la interfaz y dominios.** Crea `frontend\.env.produccion.local` (git lo ignora)
+    con cuatro líneas:
 
     ```
     VITE_SUPABASE_URL=<URL>
     VITE_SUPABASE_PUBLISHABLE_KEY=<llave publicable>
+    FINANZAS_DOMINIO_APP=<dominio de la app, p. ej. gastos.ejemplo.com>
+    FINANZAS_DOMINIO_MCP=<dominio del MCP, p. ej. mcp-gastos.ejemplo.com>
     ```
+
+    Los dominios van sin `https://` ni barra final (ver «Producción», arriba).
 
     `<URL>` sin `/` final. De este archivo sale también el valor que el backend recibe como
     `FINANZAS_SUPABASE_URL`, y debe ser **exactamente** la URL del proyecto, porque el
@@ -637,10 +657,11 @@ antes que las plantillas.
     Si pregunta si debe crear el Worker `control-gastos`, responde que sí. El `-c` es
     obligatorio: sin él, el secreto va al Worker de ensayo.
 
-18. **Dominio.** El dominio propio se crea al publicar (`custom_domain` en
-    `nube\wrangler.produccion.jsonc`; `workers_dev` está en `false`, así que no existe
-    dirección de `workers.dev`). Antes, en **DNS** de `raulperod.com`, comprueba que no
-    exista ya un registro llamado `gastos`: si lo hay, el despliegue falla por conflicto.
+18. **Dominio.** El dominio propio se crea al publicar: `scripts\desplegar.py` agrega
+    `routes` con `custom_domain` para `FINANZAS_DOMINIO_APP` (`workers_dev` está en `false`,
+    así que no existe dirección de `workers.dev`). Antes, en **DNS** de tu dominio, comprueba
+    que no exista ya un registro con ese nombre (en el ejemplo, `gastos`): si lo hay, el
+    despliegue falla por conflicto.
     Wrangler crea el registro y el certificado por su cuenta.
 
 19. **Revisar el cambio de tarifa de registros del 1 de diciembre de 2026.** Antes de
@@ -664,18 +685,18 @@ antes que las plantillas.
     `wrangler deploy`. Se detiene en el primer fallo. Comprueba:
 
     ```bat
-    curl -i https://gastos.raulperod.com/api/dashboard
+    curl -i https://gastos.ejemplo.com/api/dashboard
     ```
 
     Debe responder `401` con «Inicia sesión para continuar.». Si el certificado aún no
-    está listo, espera unos minutos. En el navegador, `https://gastos.raulperod.com`
+    está listo, espera unos minutos. En el navegador, `https://gastos.ejemplo.com`
     muestra la pantalla de inicio de sesión.
 
     Con Cloudflare Access activo (abajo), esa misma comprobación responde `302` hacia la
     pantalla de Access: es lo esperado. El `401` solo se ve después de pasar Access.
 
 20b. **Cloudflare Access (capa previa a la app).** Desde noviembre de 2026,
-    `gastos.raulperod.com` está detrás de una aplicación de **Cloudflare Zero Trust →
+    `gastos.ejemplo.com` está detrás de una aplicación de **Cloudflare Zero Trust →
     Access → Applications**. Su política deja entrar **solo al correo del dueño** y la
     sesión de Access dura **un mes**. Toda petición sin esa sesión, incluida `/api/*`,
     recibe un `302` a la pantalla de Access antes de llegar al Worker, así que no
@@ -761,7 +782,7 @@ SQLite y se niega a correr si cualquier otra cuenta ya tiene filas, porque podr�
        set FINANZAS_CORREO=<tu correo>
        set FINANZAS_CONTRASENA=<tu contraseña>
        backend\.venv\Scripts\python.exe scripts\comparar_migracion.py ^
-           --vieja http://127.0.0.1:8799 --nueva https://gastos.raulperod.com ^
+           --vieja http://127.0.0.1:8799 --nueva https://gastos.ejemplo.com ^
            --desde <AAAA-MM del primer mes con datos> --hasta <AAAA-MM del último> --hoy <AAAA-MM-DD de hoy>
        ```
 
@@ -997,12 +1018,12 @@ el teléfono o la app:
 
 ## MCP: conectar una app (`gastos-mcp`)
 
-El servidor MCP es un Worker aparte, `gastos-mcp`, en `https://mcp-gastos.raulperod.com/mcp`
+El servidor MCP es un Worker aparte, `gastos-mcp`, en `https://<FINANZAS_DOMINIO_MCP>/mcp`
 (guía de uso en [mcp.md](mcp.md); diseño en
 `docs/superpowers/specs/2026-12-15-mcp-control-de-gastos-design.md`). No tiene contenedor: cada
 herramienta firma un token interno de 60 s y llama al Worker `control-gastos` por Service Binding.
 `scripts\desplegar.py` corre sus pruebas y lo publica **después** de la app, con
-`nube-mcp\wrangler.produccion.jsonc`. Con `--entorno ensayo` no lo publica (no hay configuración
+`nube-mcp\wrangler.produccion.jsonc` más su dominio (ver «Producción»). Con `--entorno ensayo` no lo publica (no hay configuración
 de ensayo y se publicaría el de producción): imprime «gastos-mcp solo se publica en producción».
 Por lo mismo, `nube\wrangler.jsonc` (ensayo) no enlaza `MCP`: el ensayo en Cloudflare responde 503
 en las rutas de conexiones en lugar de llamar al MCP de producción. Para ensayar el MCP en tu equipo,
@@ -1015,6 +1036,7 @@ Secretos y valores (ninguno va en el repositorio, el frontend ni el chat):
 | `OAUTH_KV` | `nube-mcp\wrangler.produccion.jsonc` (`kv_namespaces`) | Clientes, grants y solicitudes de autorización. El id sustituye a `PENDIENTE-id-del-KV-OAUTH_KV` |
 | `MCP_INTERNO` | secreto de `control-gastos` y de `gastos-mcp` | Secreto compartido del Service Binding (`X-Gastos-Interno`); sin él `/interno/*` responde 404. Mismo valor en los dos |
 | `LLAVE_PRIVADA_INTERNA` | secreto de `gastos-mcp` | JWK privada Ed25519 con la que se firma el token interno |
+| `FINANZAS_DOMINIO_APP`, `FINANZAS_DOMINIO_MCP` | `frontend\.env.produccion.local` | Dominios de la app y del MCP. No son secretos, pero no se versionan. `scripts\desplegar.py` arma con ellos `routes`, `URL_APP`, `URL_MCP` y `VITE_URL_MCP` |
 | `FINANZAS_LLAVE_PUBLICA_MCP` | `vars` de `nube\wrangler.produccion.jsonc` | JWK pública. No es secreta; el Worker de la app la pasa al contenedor. Vacía, todo token interno da 401 |
 
 ### Pasos del dueño, una sola vez
@@ -1039,7 +1061,9 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
    npx wrangler deploy -c wrangler.produccion.jsonc
    ```
 
-   Aún sin secretos no atiende nada útil: las rutas internas responden 404 y `/mcp` pide token.
+   Esta publicación manual **no** crea el dominio: el archivo versionado no trae `routes` y deja
+   `URL_APP` y `URL_MCP` vacías. Solo crea el Worker; el dominio, con sus URLs, lo pone
+   `scripts\desplegar.py` en el paso 6. Mientras tanto no atiende nada útil.
 3. **Generar el par de llaves.** El script imprime solo la JWK **pública** y entrega la privada por
    tubería a `wrangler secret put LLAVE_PRIVADA_INTERNA`, sin archivo ni pantalla:
 
@@ -1065,15 +1089,16 @@ Nada se publica sin que lo pidas en ese momento. Desde la raíz del proyecto:
 
    El script se niega antes de publicar nada si el árbol tiene cambios sin commit, si la rama no es
    `nube` ni `master`, si `nube-mcp\wrangler.produccion.jsonc` aún dice `PENDIENTE` (paso 1) o si
-   `FINANZAS_LLAVE_PUBLICA_MCP` está vacía en `nube\wrangler.produccion.jsonc` (paso 5). Antes de
+   `FINANZAS_LLAVE_PUBLICA_MCP` está vacía en `nube\wrangler.produccion.jsonc` (paso 5), y también si
+   faltan `FINANZAS_DOMINIO_APP` o `FINANZAS_DOMINIO_MCP` en `frontend\.env.produccion.local`. Antes de
    publicar, lleva el trabajo a una de esas ramas.
-7. **Comprobar Access.** `mcp-gastos.raulperod.com` **no** debe estar detrás de Cloudflare Access (lo
-   llaman las apps de IA desde internet); `gastos.raulperod.com/conectar` **sí**:
+7. **Comprobar Access** (con tus dominios en lugar de los de ejemplo). `mcp-gastos.ejemplo.com` **no** debe estar detrás de Cloudflare Access (lo
+   llaman las apps de IA desde internet); `gastos.ejemplo.com/conectar` **sí**:
 
    ```bat
-   curl -s -o NUL -w "%{http_code}\n" https://mcp-gastos.raulperod.com/.well-known/oauth-protected-resource/mcp
-   curl -s -o NUL -w "%{http_code} %{redirect_url}\n" https://gastos.raulperod.com/conectar
-   curl -s -i -X POST https://mcp-gastos.raulperod.com/mcp
+   curl -s -o NUL -w "%{http_code}\n" https://mcp-gastos.ejemplo.com/.well-known/oauth-protected-resource/mcp
+   curl -s -o NUL -w "%{http_code} %{redirect_url}\n" https://gastos.ejemplo.com/conectar
+   curl -s -i -X POST https://mcp-gastos.ejemplo.com/mcp
    ```
 
    La primera debe dar `200`, la segunda `302` hacia `cloudflareaccess.com` y la tercera `401` con

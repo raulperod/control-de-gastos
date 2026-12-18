@@ -5,7 +5,8 @@ ingresos, tarjetas de crédito con fechas de corte, compras a Meses Sin Interese
 créditos, gastos fijos, presupuestos y metas de ahorro.
 
 Está en línea y es para varias personas, cada una con sus finanzas separadas. Producción
-vive en <https://gastos.raulperod.com>. Un Worker de Cloudflare sirve la interfaz y pasa
+vive en un dominio propio, que se fija en `frontend/.env.produccion.local` (git lo ignora)
+y no aparece en el repositorio. Un Worker de Cloudflare sirve la interfaz y pasa
 `/api/*` al backend (FastAPI), que corre en un contenedor de Cloudflare Containers;
 Supabase aporta el inicio de sesión y la base de datos (Postgres, con RLS para que nadie
 vea datos ajenos).

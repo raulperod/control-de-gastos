@@ -113,7 +113,7 @@ en un panel o cambias un secreto. Los secretos nunca pasan por el chat.
       sin errores. Llega a producción al publicar.
 - [x] ~~4.3 **(tú)** Opcional: activar también HSTS de la zona en Cloudflare (Edge
       Certificates), que cubre las respuestas de Access que el Worker no ve.~~
-      Resultado (5 dic 2026): activo en la zona `raulperod.com` con 12 meses, sin
+      Resultado (5 dic 2026): activo en la zona `ejemplo.com` con 12 meses, sin
       subdominios ni precarga, y con No-Sniff. Comprobado desde fuera: el `302` de Access
       ya trae `Strict-Transport-Security: max-age=31536000` y
       `X-Content-Type-Options: nosniff`.

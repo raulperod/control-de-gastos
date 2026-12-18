@@ -4,7 +4,8 @@ Control de Gastos tiene un servidor MCP remoto: tu IA puede consultar y, si tú 
 capturar, pagar, administrar y borrar en la app, con tu cuenta y sin que le des tu contraseña. Usa
 los mismos servicios y la misma seguridad por persona (RLS) que la interfaz.
 
-- **Dirección del servidor:** `https://mcp-gastos.raulperod.com/mcp`. Está también en
+- **Dirección del servidor:** `https://<dominio del MCP>/mcp` (en esta guía,
+  `https://mcp-gastos.ejemplo.com/mcp`). La tuya está en
   **Ajustes > Apps conectadas > Conectar una app**, con el botón **Copiar dirección**.
 - **Cómo se autoriza:** OAuth 2.1 con PKCE. Aceptas en la app con tu sesión y el código de tu app
   autenticadora (TOTP).
@@ -94,7 +95,7 @@ custom connectors using remote MCP»). Claude cambia su interfaz seguido: si alg
 
 1. Abre **Customize > Connectors**.
 2. Pulsa **+ Add** y luego **Add custom connector**.
-3. Escribe un nombre, por ejemplo «Control de gastos», pega `https://mcp-gastos.raulperod.com/mcp`
+3. Escribe un nombre, por ejemplo «Control de gastos», pega `https://mcp-gastos.ejemplo.com/mcp`
    y pulsa **Continue**.
 4. En **Sign-in method** elige **OAuth** y pulsa **Add** y luego **Connect**. Se abre esta app en
    el navegador.
@@ -111,9 +112,9 @@ Cualquier cliente MCP con OAuth sirve. Los nombres de menú cambian entre client
 verificamos aquí; busca «servidor MCP remoto» o «conector personalizado».
 
 1. Agrega un servidor remoto de tipo **Streamable HTTP** con la dirección
-   `https://mcp-gastos.raulperod.com/mcp`.
+   `https://mcp-gastos.ejemplo.com/mcp`.
 2. Elige autenticación **OAuth**. No hace falta un cliente propio: el servidor anuncia sus metadatos
-   en `https://mcp-gastos.raulperod.com/.well-known/oauth-protected-resource/mcp`, acepta Client ID
+   en `https://mcp-gastos.ejemplo.com/.well-known/oauth-protected-resource/mcp`, acepta Client ID
    Metadata Documents y registro dinámico.
 3. El cliente abre el navegador en la app: revisa la pantalla y pulsa **Aceptar** con tu código.
 4. Si pide el alcance: `gastos:leer`, `gastos:escribir` y `gastos:borrar`.
@@ -122,7 +123,7 @@ Un cliente que no sepa OAuth no puede usarse: no hay llaves de API.
 
 ## La pantalla de consentimiento
 
-Está en `https://gastos.raulperod.com/conectar`, detrás de Cloudflare Access, y siempre pide el
+Está en `https://gastos.ejemplo.com/conectar`, detrás de Cloudflare Access, y siempre pide el
 código de tu app autenticadora al aceptar (con sesión de verificación en dos pasos reciente).
 **Mira el destino** (protocolo y anfitrión, arriba de todo): es a quien se entrega el acceso y debe ser
 la app que crees estar autorizando. El nombre lo escribe la propia app al registrarse y puede ser falso:

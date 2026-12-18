@@ -18,17 +18,17 @@ dueño, con estos alcances:
 Fuera de alcance para el agente: restaurar un respaldo, el aviso de respaldo, las exportaciones
 completas, la cuenta y la sesión (contraseña, verificación en dos pasos, dispositivos).
 
-**Éxito**: desde Claude se conecta la app con OAuth en `https://mcp-gastos.raulperod.com/mcp`, se
+**Éxito**: desde Claude se conecta la app con OAuth en `https://mcp-gastos.ejemplo.com/mcp`, se
 registra un gasto dictado y la consulta del mes coincide al centavo con el Panel; cada persona solo
 alcanza sus datos; revocar en la app corta el acceso al instante; y conectar o renovar tokens no
 despierta el contenedor.
 
 ## 2. Decisión: un MCP propio, no unificado con Kairos
 
-`mcp.raulperod.com` es el MCP de Kairos: otro Worker, con otra identidad (cuentas en D1) y otro
+`mcp.ejemplo.com` es el MCP de Kairos: otro Worker, con otra identidad (cuentas en D1) y otro
 OAuth. Unificar mezclaría dos sistemas de identidad, dos pantallas de consentimiento y dos juegos
 de permisos en un mismo despliegue, y un token alcanzaría a las dos apps. Tampoco sirve
-`gastos.raulperod.com/mcp`: Cloudflare Access solo deja pasar al dueño, y los servidores de los
+`gastos.ejemplo.com/mcp`: Cloudflare Access solo deja pasar al dueño, y los servidores de los
 clientes MCP no pasarían.
 
 Se hace un MCP propio que toma el de Kairos como base. Cuando existan los dos, se decidirá extraer
@@ -41,11 +41,11 @@ queda fuera de este trabajo.
 Cliente MCP (Claude)
    │  HTTPS, OAuth 2.1
    ▼
-gastos-mcp  (Worker nuevo, nube-mcp/, mcp-gastos.raulperod.com, fuera de Access)
+gastos-mcp  (Worker nuevo, nube-mcp/, mcp-gastos.ejemplo.com, fuera de Access)
    │  KV propio: clientes, grants, tokens, solicitudes, último uso
    │  Service Binding  ─────────────────────────────┐
    ▼                                                │
-control-gastos  (Worker actual, nube/, gastos.raulperod.com, detrás de Access)
+control-gastos  (Worker actual, nube/, gastos.ejemplo.com, detrás de Access)
    │  /api/conexiones/*  ── Service Binding ─▶ gastos-mcp /interno/*
    │  /api/*  ── contenedor
    ▼
@@ -68,7 +68,7 @@ permisos en las *props* del grant.
 
 Configuración del proveedor, igual que Kairos salvo los nombres:
 
-- Recurso (audiencia de todo token): `https://mcp-gastos.raulperod.com/mcp`. Emisor: el mismo
+- Recurso (audiencia de todo token): `https://mcp-gastos.ejemplo.com/mcp`. Emisor: el mismo
   Worker. Metadatos en `/.well-known/oauth-protected-resource/mcp` y
   `/.well-known/oauth-authorization-server`.
 - Endpoints: `/autorizar`, `/token`, `/registro` (RFC 7591). No hace falta `/autorizar/fin`:
@@ -82,7 +82,7 @@ Flujo:
 
 1. El cliente llega a `GET /autorizar`. `gastos-mcp` valida con el proveedor la solicitud
    (cliente, `redirect_uri`, PKCE, permisos, recurso), la guarda en KV con un id aleatorio y
-   vigencia de 10 minutos, y redirige a `https://gastos.raulperod.com/conectar?solicitud=<id>`.
+   vigencia de 10 minutos, y redirige a `https://gastos.ejemplo.com/conectar?solicitud=<id>`.
 2. El navegador pasa Cloudflare Access y la sesión de la app (`aal2`). `/conectar` pide
    `GET /api/conexiones/solicitudes/<id>`; el Worker `control-gastos` verifica la sesión y consulta
    a `gastos-mcp` `/interno/solicitud` por el Service Binding. La pantalla muestra el nombre del
@@ -341,8 +341,8 @@ Todas locales (Supabase local, `wrangler dev`, Docker), sin consumir cuota.
   `nube-mcp/wrangler.produccion.jsonc`, y corre las pruebas de `nube-mcp`.
 - Pasos del dueño, una vez: crear el KV; generar el par Ed25519 y guardar la privada con
   `wrangler secret put` en `gastos-mcp` (nunca en el chat ni en el repositorio); generar
-  `MCP_INTERNO` y guardarlo en los dos Workers; comprobar que `mcp-gastos.raulperod.com` no esté
-  detrás de Access y que `gastos.raulperod.com/conectar` sí.
+  `MCP_INTERNO` y guardarlo en los dos Workers; comprobar que `mcp-gastos.ejemplo.com` no esté
+  detrás de Access y que `gastos.ejemplo.com/conectar` sí.
 - Nada se publica sin que el dueño lo pida en ese momento.
 
 ## 15. Documentación

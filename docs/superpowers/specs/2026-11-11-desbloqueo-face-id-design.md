@@ -93,7 +93,7 @@ Todo en `frontend/src/sesion/desbloqueo/`.
   `credencialId`, que el bit UV de `authenticatorData` esté encendido y que haya
   resultado PRF de 32 bytes. Copia el secreto y borra con ceros el original en cuanto
   deriva la llave.
-- El `rpId` es el dominio de la página (`gastos.raulperod.com` en producción).
+- El `rpId` es el dominio de la página (`gastos.ejemplo.com` en producción).
 
 ### `almacenSesion.ts`
 

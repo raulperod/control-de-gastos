@@ -5,7 +5,7 @@ Plan: `docs/superpowers/plans/2026-11-07-fase-4-produccion.md`.
 
 ## Resultado
 
-La aplicación funciona en **https://gastos.raulperod.com** con los datos del dueño. Se
+La aplicación funciona en **https://gastos.ejemplo.com** con los datos del dueño. Se
 migraron desde `datos/finanzas.db` y se comprobaron al centavo contra la versión local.
 
 - **Respaldo:** hay un respaldo diario cifrado en GitHub, y ya se probó descifrarlo y

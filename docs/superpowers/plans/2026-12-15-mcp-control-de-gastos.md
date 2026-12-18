@@ -4,12 +4,12 @@
 > superpowers:executing-plans para implementar este plan tarea por tarea. Los pasos usan casillas
 > (`- [ ]`) para el seguimiento.
 
-**Objetivo:** un servidor MCP remoto (`https://mcp-gastos.raulperod.com/mcp`) con OAuth 2.1 que
+**Objetivo:** un servidor MCP remoto (`https://mcp-gastos.ejemplo.com/mcp`) con OAuth 2.1 que
 deja a Claude u otro agente consultar, capturar, pagar, administrar y borrar en la app, con los
 mismos servicios y la misma RLS que la interfaz.
 
 **Arquitectura:** Worker nuevo `gastos-mcp` (`nube-mcp/`) con `workers-oauth-provider` y KV
-propio; consentimiento en `gastos.raulperod.com/conectar`; cada herramienta firma un token interno
+propio; consentimiento en `gastos.ejemplo.com/conectar`; cada herramienta firma un token interno
 Ed25519 de 60 s y llama al Worker `control-gastos` por Service Binding, que lo verifica y lo pasa
 al backend, que lo verifica otra vez, aplica permisos y lista cerrada y registra la bitácora.
 
@@ -25,7 +25,7 @@ completa antes de empezar; este plan no la repite.
 - Todo en español: archivos, identificadores, comentarios, mensajes, interfaz, commits (`CLAUDE.md`, regla 1).
 - Dinero en centavos enteros; pesos → centavos solo en `nube-mcp/src/moneda.ts`, sin flotantes.
 - Fechas `AAAA-MM-DD` como texto; nunca `new Date("AAAA-MM-DD")`.
-- Recurso: `https://mcp-gastos.raulperod.com/mcp`. Permisos: `gastos:leer`, `gastos:escribir`, `gastos:borrar`.
+- Recurso: `https://mcp-gastos.ejemplo.com/mcp`. Permisos: `gastos:leer`, `gastos:escribir`, `gastos:borrar`.
 - Token de acceso 1 h; renovación 30 días con rotación; solicitud de autorización 10 min.
 - Token interno: `alg: "EdDSA"`, `typ: "gastos-mcp+jwt"`, `iss: "gastos-mcp"`, `aud: "gastos-api"`, vigencia 60 s, margen de reloj 10 s, encabezado `X-Gastos-Mcp`.
 - Secreto del Service Binding: encabezado `X-Gastos-Interno`, variable `MCP_INTERNO`; sin él, `/interno/*` responde 404.
@@ -363,7 +363,7 @@ completa antes de empezar; este plan no la repite.
 
 **Interfaces:**
 - Consume: `conexionesApi` (tarea 11).
-- Produce: el panel «Apps conectadas», con la lista, **Revocar** (con `DialogoConfirmacion` que nombra la app), «Actividad» (50 filas, fecha `dd/mm/aaaa hh:mm`) y «Conectar una IA», que tiene la dirección `https://mcp-gastos.raulperod.com/mcp` (constante `DIRECCION_MCP` en `frontend/src/api/conexiones.ts`), **Copiar dirección** y los pasos plegados (`<details>`) para Claude y para otros clientes, tomados de `docs/mcp.md`.
+- Produce: el panel «Apps conectadas», con la lista, **Revocar** (con `DialogoConfirmacion` que nombra la app), «Actividad» (50 filas, fecha `dd/mm/aaaa hh:mm`) y «Conectar una IA», que tiene la dirección `https://mcp-gastos.ejemplo.com/mcp` (constante `DIRECCION_MCP` en `frontend/src/api/conexiones.ts`), **Copiar dirección** y los pasos plegados (`<details>`) para Claude y para otros clientes, tomados de `docs/mcp.md`.
 
 - [ ] **Paso 1: Pruebas que fallan:**
   - Lista con permisos y último uso.
